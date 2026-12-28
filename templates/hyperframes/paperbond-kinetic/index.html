@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=1080, height=1920, initial-scale=1.0" />
+  <title>PaperBond Kinetic Editorial Starter</title>
+  <style>
+    :root {
+      --canvas: #f3efe6;
+      --paper: #fffdf8;
+      --ink: #18261f;
+      --muted: #6c6b63;
+      --rule: #d8d0c1;
+      --action: #284f3e;
+      --accent: #a33e26;
+      --coast: #092f31;
+      --sun: #ffdb8e;
+      --page: #fff9e9;
+      --marker: #ffe3ad;
+      --font-display: "Noto Serif CJK TC", "Noto Serif TC", Georgia, serif;
+      --font-body: "Noto Sans CJK TC", "Noto Sans TC", system-ui, sans-serif;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 1080px; height: 1920px; overflow: hidden;
+      background: var(--coast); color: var(--page);
+      font-family: var(--font-body);
+    }
+    #stage {
+      position: relative; width: 1080px; height: 1920px;
+      background: radial-gradient(circle at 50% 40%, #104245 0%, var(--coast) 70%);
+    }
+    .safe-guide {
+      position: absolute; left: 84px; right: 172px; top: 230px; bottom: 440px;
+      border: 2px dashed rgba(90, 220, 200, 0.55); pointer-events: none; display: none;
+    }
+    body.show-safe .safe-guide { display: block; }
+    .wordmark {
+      position: absolute; left: 84px; top: 224px;
+      font-family: var(--font-display); font-size: 30px; font-weight: 700;
+      letter-spacing: 0.04em; opacity: 0.85;
+    }
+    .progress {
+      position: absolute; left: 84px; top: 196px; width: 824px; height: 6px;
+      background: rgba(255, 249, 233, 0.22); border-radius: 3px; overflow: hidden;
+    }
+    .progress > i { display: block; height: 100%; width: 0%; background: var(--sun); }
+    .scene {
+      position: absolute; left: 84px; right: 172px; top: 288px; bottom: 440px;
+      display: flex; flex-direction: column; justify-content: center; gap: 36px;
+      opacity: 0; transform: translateY(36px);
+    }
+    .chip {
+      align-self: flex-start; padding: 12px 26px; border-radius: 999px;
+      border: 2px solid var(--sun); color: var(--sun);
+      font-size: 32px; font-weight: 700;
+    }
+    h1 {
+      font-family: var(--font-display); font-size: 86px; line-height: 1.32;
+      font-weight: 700; letter-spacing: -0.01em;
+    }
+    .hl {
+      background: linear-gradient(transparent 66%, var(--sun) 66%, var(--sun) 92%, transparent 92%);
+      padding: 0 4px;
+    }
+    .card {
+      background: var(--paper); color: var(--ink);
+      border-radius: 28px; padding: 48px;
+      border: 2px solid var(--rule);
+      box-shadow: 0 2px 4px rgba(17,47,41,.1), 0 20px 44px -16px rgba(17,47,41,.28);
+    }
+    .card p { font-size: 42px; line-height: 1.5; }
+  </style>
+</head>
+<body>
+  <div id="stage">
+    <div class="progress"><i id="bar"></i></div>
+    <div class="wordmark">紙屬英文  PaperBond</div>
+
+    <section id="s1" class="scene">
+      <div class="chip">Creative Mode · HyperFrames</div>
+      <h1>不是背更多單字，<br/>而是讀到<span class="hl">他願意看</span>的句子。</h1>
+    </section>
+
+    <section id="s2" class="scene">
+      <div class="card">
+        <p style="color:var(--action);font-weight:700;margin-bottom:20px;">每週一份個人化教材</p>
+        <p>從孩子真正喜歡的動漫、遊戲或運動出發，對齊學校段考與會考的閱讀與文法練習。</p>
+      </div>
+    </section>
+
+    <div class="safe-guide"></div>
+  </div>
+  <script>
+    if (new URLSearchParams(location.search).get("safe") === "1") {
+      document.body.classList.add("show-safe");
+    }
+    const clamp = (x) => Math.max(0, Math.min(1, x));
+    const ease = (x) => 1 - Math.pow(1 - clamp(x), 3);
+    window.__duration = 8.0;
+    window.__seek = function (t) {
+      const p = clamp(t / window.__duration);
+      document.getElementById("bar").style.width = (p * 100).toFixed(2) + "%";
+
+      const s1 = document.getElementById("s1");
+      const a1 = ease(t / 0.6) * (1 - ease((t - 3.6) / 0.4));
+      s1.style.opacity = a1.toFixed(3);
+      s1.style.transform = `translateY(${((1 - ease(t / 0.6)) * 38).toFixed(1)}px)`;
+
+      const s2 = document.getElementById("s2");
+      const a2 = ease((t - 3.8) / 0.6);
+      s2.style.opacity = a2.toFixed(3);
+      s2.style.transform = `translateY(${((1 - a2) * 38).toFixed(1)}px)`;
+    };
+    window.__seek(0.0);
+  </script>
+</body>
+</html>

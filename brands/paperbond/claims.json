@@ -1,0 +1,28 @@
+{
+  "verified_at": "2026-12-28",
+  "source": "https://paperbond.jjmowlab.com/ (meta description, landing copy, footer)",
+  "note": "Only these claims may be stated about the product. Re-verify monthly or before any campaign that leans on a claim. Claims marked volatile MUST be rechecked on the live site the same week.",
+  "claims": [
+    {"id": "personalized", "text": "給國小高年級到國中生的個人化英文教材", "volatile": false},
+    {"id": "weekly", "text": "每週一份，只屬於你孩子的英文教材", "volatile": false},
+    {"id": "online_and_print", "text": "線上閱讀與作答，也可列印（線上讀與答，紙筆也保留）", "volatile": false},
+    {"id": "adaptive", "text": "依程度、學校進度與已提交表現持續調整", "volatile": false},
+    {"id": "interest_based", "text": "從孩子興趣出發編寫教材（例如動漫、遊戲、運動）", "volatile": false},
+    {"id": "exam_aligned", "text": "練習對齊段考與會考的英文能力", "volatile": false},
+    {"id": "no_test_signup", "text": "建立學習資料不用考試、不綁卡", "volatile": true},
+    {"id": "free_first_week", "text": "免費取得第一週教材", "volatile": true, "caveat": "Site may show 名額已滿/候補. Do not promise immediate access."},
+    {"id": "line_notify", "text": "教材完成會透過 LINE 通知家長", "volatile": false},
+    {"id": "parent_controls", "text": "家長可設定孩子交卷後是否先看答案", "volatile": false}
+  ],
+  "owner_confirmation_required": [
+    {"id": "founder_credentials", "text": "創作者侯均頲（JJmow 老師）：會考英文 A++、學測頂標、多益金色證書", "reason": "Site states full proof is published only after owner confirmation. Ask owner before using credentials as a hook or hero claim."},
+    {"id": "pricing", "text": "方案價格（例如首扣 NT$299）", "reason": "Volatile pricing; never quote without same-day verification."}
+  ],
+  "forbidden": [
+    "保證進步 / 保證分數 / 包過 / 一定考高分",
+    "任何未經資料支持的百分比、人數、名次（例如『90% 國中生答錯』）",
+    "捏造家長或學生見證、評價、成績截圖",
+    "宣稱為官方、學校、教育部推薦或合作",
+    "宣稱真人老師逐份批改（未經確認）"
+  ]
+}

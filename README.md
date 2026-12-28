@@ -1,5 +1,44 @@
-# Social Media Engine
+# PaperBond Social Media Engine
 
-Agent-native organic marketing for PaperBond. Python 3.11+, FFmpeg, persistent Linux workspace. Grokbot creates campaigns; deterministic tools validate, render and prepare publication. No LLM API required by engine.
+Agent-native organic marketing engine for **紙屬英文 PaperBond** (`https://paperbond.jjmowlab.com/`).
 
-Start: read AGENTS.md, then `python engine.py validate examples/campaign.json`, `python engine.py render examples/campaign.json`, `python engine.py plan examples/campaign.json`. See docs/OPERATIONS.md. Publishing is disabled until a real provider adapter and account credentials are configured and tested. Never commit credentials or student data.
+**Design philosophy**: Grokbot owns creative direction, hooks, experiments, and weekly learning. Deterministic Python + Pillow + HyperFrames + FFmpeg + SQLite own validation, TTS caching, ASR back-transcription, motion rendering, LUFS mastering, QA gating, scheduling, and retry reconciliation — minimizing LLM token burn while maintaining editorial, Apple-clean PaperBond aesthetics.
+
+## Non-Negotiable Safety Boundary
+Grokbot must **never** directly post, schedule, log in, or automate Instagram, Facebook, or Threads browser interfaces or cookies. Enforced in code by [`sme/policy.py`](sme/policy.py): only `export` (offline human-scheduling bundle) and `postiz` (official Postiz Public API v1) are permitted, and publishing fails closed if QA or narration ASR verification fails.
+
+## Architecture
+- `brands/paperbond/` — Verified brand palette/fonts (`brand.json`), claims whitelist (`claims.json`), seed hook library (`hooks.json`).
+- `sme/policy.py` — Hard-coded Meta browser ban and fail-closed QA publish guard.
+- `sme/validate.py` — Schema checks, claims/fearmongering/pricing linter, English sanity checks, polyphone hints, and `fontTools` glyph coverage check.
+- `sme/audio/` — Pure NumPy procedural editorial SFX, hash-cached TTS (`cartesia` / `custom_cmd` / `silent`), `faster-whisper` ASR verifier, two-pass FFmpeg `-16 ± 1 LUFS` mastering.
+- `sme/render/` — 5 reusable editorial short-video templates (`quiz_challenge`, `common_mistake`, `parent_insight`, `exam_sprint`, `product_showcase`), 4:5 carousel studio, Deep Coast covers, HyperFrames Creative Mode bridge, and allowlisted Playwright product demo recorder.
+- `sme/qa/` — `ffprobe` spec gate, LUFS/clipping/tail checks, safe-zone audit, glyph audit, labeled contact sheet generator.
+- `sme/captions.py` — Platform-specific copy, hashtags, CTAs, and UTM links for IG, FB, Threads, YT Shorts, TikTok, and X.
+- `sme/publish/` — Offline `ExportAdapter` bundle generator and official `PostizAdapter` with SQLite idempotency & backoff retries.
+- `sme/analytics/` — CSV/JSON metrics importer, Postiz analytics sync, Taiwan junior-high exam calendar hints, and ultra-compact `brief` for Grokbot.
+- `templates/hyperframes/` — Creative Mode HTML/CSS starter using exact PaperBond CSS tokens.
+- `skills/paperbond-growth/SKILL.md` — Drop-in skill file for Grokbot.
+
+## Quick Start
+```bash
+python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
+
+# 1. Validate campaign (schema, claims whitelist, English, CJK glyphs)
+.venv/bin/python engine.py validate examples/campaign.json
+
+# 2. Render all 5 video templates + 2 carousels (cached by content hash)
+.venv/bin/python engine.py render examples/campaign.json
+
+# 3. Review QA summary & contact sheets under out/pb_w01/<episode_id>/contact_sheet.png
+.venv/bin/python engine.py qa examples/campaign.json
+
+# 4. Generate schedule + captions + UTM links, or export human-scheduling bundles
+.venv/bin/python engine.py plan examples/campaign.json
+.venv/bin/python engine.py publish examples/campaign.json --adapter export
+
+# 5. Generate compact strategic brief for Grokbot's next weekly batch
+.venv/bin/python engine.py brief --brand paperbond --json
+```
+
+See [`AGENTS.md`](AGENTS.md), [`docs/OPERATIONS.md`](docs/OPERATIONS.md), [`docs/GROKBOT_GUIDE.md`](docs/GROKBOT_GUIDE.md), and [`docs/GROWTH_PLAYBOOK.md`](docs/GROWTH_PLAYBOOK.md).

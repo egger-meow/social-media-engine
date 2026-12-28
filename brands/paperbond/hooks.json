@@ -1,0 +1,27 @@
+{
+  "note": "Seeds, not a closed list. Grokbot adds new hooks with a type + mechanism. Analytics summaries attach performance by hook_type. Never state numbers/rates without evidence in claims or a cited public source.",
+  "mechanisms": {
+    "open_loop": "提出問題但延遲答案，讓大腦想『閉合』",
+    "self_test": "讓觀眾在心裡作答，產生投入與勝負感",
+    "identity": "點名身份（國中生、會考生、家長），讓人覺得『在說我』",
+    "contrast": "看起來簡單 vs 其實有陷阱；錯誤 vs 正確並排",
+    "progress": "倒數、進度條、第幾題，讓人想看完",
+    "payoff": "揭曉時的視覺滿足：螢光筆劃過、打勾印章、拼圖歸位",
+    "social_play": "親子對決、留言比答案（不捏造他人結果）",
+    "utility": "收藏型：一張圖解決一個常錯觀念"
+  },
+  "hooks": [
+    {"id": "h001", "type": "challenge", "mechanism": ["self_test", "identity"], "text": "國中英文，這題你會嗎？"},
+    {"id": "h002", "type": "trap", "mechanism": ["contrast", "open_loop"], "text": "看起來超簡單，\n但這題藏了一個陷阱。"},
+    {"id": "h003", "type": "paradox", "mechanism": ["contrast", "open_loop"], "text": "每個單字都看得懂，\n為什麼還是選錯？"},
+    {"id": "h004", "type": "parent_child", "mechanism": ["social_play", "self_test"], "text": "家長先別說答案，\n讓孩子試試看。"},
+    {"id": "h005", "type": "timer", "mechanism": ["progress", "self_test"], "text": "給自己 5 秒，\n挑戰會考英文。"},
+    {"id": "h006", "type": "reversal", "mechanism": ["contrast", "identity"], "text": "背了三年英文，\n可能還沒搞懂這個。"},
+    {"id": "h007", "type": "pain_point", "mechanism": ["identity"], "text": "單字背得很熟，\n閱讀測驗卻一直扣分？"},
+    {"id": "h008", "type": "product", "mechanism": ["identity", "utility"], "text": "如果英文教材，\n是照你孩子的興趣寫的呢？"},
+    {"id": "h009", "type": "one_letter", "mechanism": ["contrast", "open_loop"], "text": "只差一個字母，\n意思完全不一樣。"},
+    {"id": "h010", "type": "teacher_red_pen", "mechanism": ["contrast", "payoff"], "text": "老師改考卷時，\n最常圈出來的一句。"},
+    {"id": "h011", "type": "streak", "mechanism": ["progress", "self_test"], "text": "連對 3 題，\n你的文法很穩。"},
+    {"id": "h012", "type": "native_check", "mechanism": ["contrast"], "text": "這句文法沒錯，\n但外國人不會這樣說。"}
+  ]
+}

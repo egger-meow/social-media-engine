@@ -1,0 +1,25 @@
+# Environments & caches
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.cache/
+
+# Generated artifacts & local DB state
+out/
+state/
+*.sqlite3
+*.sqlite3-wal
+*.sqlite3-shm
+*.mp4
+*.wav
+
+# Secrets & local overrides
+.env
+.env.*
+!.env.example
+config/engine.json
+
+# OS / editor
+.DS_Store
+*.log

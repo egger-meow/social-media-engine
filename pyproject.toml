@@ -1,0 +1,25 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "paperbond-social-media-engine"
+version = "0.1.0"
+description = "Agent-native organic marketing engine for PaperBond (紙屬英文)"
+requires-python = ">=3.11"
+dependencies = [
+  "numpy>=1.26",
+  "pillow>=10.3",
+  "fonttools>=4.50",
+  "requests>=2.31",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8.0"]
+asr = ["faster-whisper>=1.0"]
+demo = ["playwright>=1.45"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+addopts = "-q"

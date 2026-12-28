@@ -1,0 +1,88 @@
+"""ASR back-transcription verification (faster-whisper) comparing critical words, numbers, and sentence coverage."""
+from __future__ import annotations
+
+import difflib
+import hashlib
+import json
+import re
+from pathlib import Path
+
+_PUNCT_RE = re.compile(r"[\s，。！？；：、,.!?;:\"'「」『』（）()\[\]\-—–_/]+")
+_CRITICAL_NUM = re.compile(r"\d+(?:\.\d+)?%?")
+_CRITICAL_ENG = re.compile(r"[A-Za-z]{2,}(?:'[A-Za-z]+)?")
+
+_WHISPER_MODELS: dict[str, object] = {}
+
+
+def normalize_text(s: str) -> str:
+    return _PUNCT_RE.sub("", (s or "").lower())
+
+
+def extract_critical_tokens(s: str) -> list[str]:
+    clean = s or ""
+    nums = _CRITICAL_NUM.findall(clean)
+    eng = [w.lower() for w in _CRITICAL_ENG.findall(clean)]
+    seen: list[str] = []
+    for tok in nums + eng:
+        if tok not in seen:
+            seen.append(tok)
+    return seen
+
+
+def compare_transcript(expected_subtitle: str, actual_transcript: str, min_similarity: float = 0.82) -> dict:
+    exp_n = normalize_text(expected_subtitle)
+    act_n = normalize_text(actual_transcript)
+    if not exp_n:
+        return {"passed": True, "similarity": 1.0, "missing_critical": [], "expected": expected_subtitle, "actual": actual_transcript}
+    sim = difflib.SequenceMatcher(None, exp_n, act_n).ratio()
+    critical = extract_critical_tokens(expected_subtitle)
+    act_low = (actual_transcript or "").lower()
+    missing = [tok for tok in critical if tok not in act_low and tok not in act_n]
+    passed = sim >= min_similarity and not missing
+    return {
+        "passed": passed,
+        "similarity": round(sim, 3),
+        "min_similarity": min_similarity,
+        "missing_critical": missing,
+        "expected": expected_subtitle,
+        "actual": actual_transcript,
+    }
+
+
+def _file_sha(path: Path) -> str:
+    return hashlib.sha256(path.read_bytes()).hexdigest()[:20]
+
+
+def verify_audio(wav_path: Path, expected_subtitle: str, cfg: dict, cache_dir: Path | None = None, synthetic_silence: bool = False) -> dict:
+    if synthetic_silence:
+        return {"status": "unverified_silent", "verified": False, "passed": False, "reason": "silent_placeholder_tts"}
+    asr_cfg = cfg.get("asr", {})
+    if not asr_cfg.get("enabled", True):
+        return {"status": "disabled", "verified": False, "passed": False, "reason": "asr_disabled_in_config"}
+    try:
+        from faster_whisper import WhisperModel  # type: ignore
+    except ImportError:
+        return {"status": "skipped_missing_dep", "verified": False, "passed": False, "reason": "faster-whisper not installed"}
+
+    model_name = asr_cfg.get("model", "small")
+    min_sim = float(asr_cfg.get("min_similarity", 0.82))
+    digest = _file_sha(wav_path)
+    cache_file = (cache_dir / "asr" / f"{digest}_{model_name}.json") if cache_dir else None
+    if cache_file and cache_file.exists():
+        transcript = json.loads(cache_file.read_text("utf-8"))["transcript"]
+    else:
+        if model_name not in _WHISPER_MODELS:
+            _WHISPER_MODELS[model_name] = WhisperModel(model_name, device="cpu", compute_type="int8")
+        model = _WHISPER_MODELS[model_name]
+        segments, _ = model.transcribe(str(wav_path), language="zh", beam_size=3, vad_filter=True)
+        transcript = "".join(seg.text for seg in segments).strip()
+        if cache_file:
+            cache_file.parent.mkdir(parents=True, exist_ok=True)
+            cache_file.write_text(json.dumps({"transcript": transcript}, ensure_ascii=False), "utf-8")
+
+    cmp_res = compare_transcript(expected_subtitle, transcript, min_similarity=min_sim)
+    return {
+        "status": "pass" if cmp_res["passed"] else "fail",
+        "verified": cmp_res["passed"],
+        **cmp_res,
+    }

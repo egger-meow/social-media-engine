@@ -1,0 +1,332 @@
+{
+  "campaign_id": "pb_w01",
+  "brand": "paperbond",
+  "goal": "Week 1 launch batch covering all 5 video templates + 2 saveable carousels for Taiwanese parents & junior-high students",
+  "platforms": ["instagram", "facebook", "threads", "youtube", "tiktok", "x"],
+  "episodes": [
+    {
+      "id": "ep01_quiz_used_to",
+      "format": "short_video",
+      "template": "quiz_challenge",
+      "topic": "be used to + V-ing vs used to + V",
+      "hook": {
+        "id": "h002",
+        "type": "trap",
+        "kicker": "會考常見陷阱",
+        "text": "看起來超簡單，\n但這題藏了一個==陷阱==。",
+        "tease": "家長先別說答案，讓孩子選 5 秒。",
+        "hypothesis": "Open-loop trap framing + 5s ring countdown lifts completion and comment participation."
+      },
+      "question": {
+        "category": "國中英文文法",
+        "prompt": "She is used to ____ early every morning.",
+        "options": ["wake up", "waking up", "woke up", "wakes up"],
+        "answer_index": 1,
+        "countdown_s": 5
+      },
+      "explain": {
+        "label": "關鍵解析",
+        "title": "關鍵在前面的 ==is==",
+        "points": [
+          "==be used to + V-ing==：習慣做某事",
+          "==used to + 原形動詞==：過去常常做某事",
+          "這題有 **is**，所以後面要接動名詞 **waking up**"
+        ],
+        "example": "She used to wake up late, but now she is used to waking up early."
+      },
+      "voice": {
+        "hook": {"say": "看起來超簡單，但這題藏了一個陷阱。", "show": "看起來超簡單，但這題藏了一個陷阱。"},
+        "question": {"say": "請看題目，空格要填哪一個？給你五秒鐘想想看。", "show": "She is used to ____ early every morning."},
+        "reveal": {"say": "時間到！答案是 B，waking up。", "show": "答案是 B，waking up。"},
+        "explain": {"say": "關鍵在前面的 is。be used to 後面要接 V-ing，代表習慣做某事。", "show": "be used to + V-ing：習慣做某事。"},
+        "cta": {"say": "留言你答對了嗎？想讓孩子每週讀喜歡的主題教材，點簡介看第一週。", "show": "留言你的答案，免費看第一週教材。"}
+      },
+      "caption_summary": "「is used to」跟「used to」長得幾乎一樣，但意思跟後面要接的詞性完全不同。這題可以跟孩子一起玩，先不要急著講規則，問他「你覺得關鍵字在哪？」",
+      "hashtags": ["紙屬英文", "國中英文", "會考英文", "英文文法", "台灣家長", "親子挑戰"]
+    },
+    {
+      "id": "ep02_mistake_agree",
+      "format": "short_video",
+      "template": "common_mistake",
+      "topic": "I am agree vs I agree",
+      "hook": {
+        "id": "h010",
+        "type": "teacher_red_pen",
+        "kicker": "老師改考卷常見",
+        "text": "「我同意你」\n別再寫 ==I am agree== 了。",
+        "tease": "只多一個字，就變成常見錯誤。",
+        "hypothesis": "Red-pen strike + instant correction card delivers visual payoff and drives saves."
+      },
+      "mistake": {
+        "wrong": "I ==am agree== with you.",
+        "right": "I **agree** with you.",
+        "note": "agree 本身就是動詞，不需要再加 am。"
+      },
+      "explain": {
+        "label": "為什麼會錯？",
+        "title": "把動詞誤當成==形容詞==",
+        "points": [
+          "中文常說「我很同意」，容易直覺補上 be 動詞",
+          "**agree** 已經是動詞，直接接在主詞後面即可",
+          "想表達過去不同意：I **didn't agree** with him."
+        ],
+        "example": "I totally agree with your idea."
+      },
+      "voice": {
+        "hook": {"say": "我同意你，別再寫成 I am agree 了。", "show": "「我同意你」別再寫 I am agree 了。"},
+        "compare": {"say": "常見誤寫會多加一個 am，更自然的寫法是直接說 I agree with you。", "show": "I am agree → I agree with you."},
+        "explain": {"say": "因為中文習慣說我很同意，但英文的 agree 本身就是動詞，不用再配 be 動詞。", "show": "agree 本身就是動詞，不用加 am。"},
+        "cta": {"say": "收藏起來，下次寫作前看一下。想認識紙屬英文，連結在簡介。", "show": "收藏起來，認識紙屬英文。"}
+      },
+      "caption_summary": "中文思維直翻英文時，最容易在一般動詞前面多加 be 動詞。像 agree、like、know 都是動詞，不用再放 am / is / are。",
+      "hashtags": ["紙屬英文", "常見英文錯誤", "國中英文", "英文寫作", "會考英文", "台灣家長"]
+    },
+    {
+      "id": "ep03_parent_interest",
+      "format": "short_video",
+      "template": "parent_insight",
+      "topic": "Why isolated vocabulary memorizing fails in reading comprehension",
+      "hook": {
+        "id": "h007",
+        "type": "pain_point",
+        "kicker": "給家長的小提醒",
+        "text": "單字背得很熟，\n閱讀測驗卻一直==扣分==？",
+        "tease": "問題通常不是孩子不夠認真。",
+        "hypothesis": "Empathy-first parent pain point without fearmongering increases shares to parent groups."
+      },
+      "points": [
+        {
+          "title": "只背中文解釋，\n句子裡認不出來",
+          "body": "考題不會只問單字中翻英，而是考孩子能不能在長句與情境中，看懂作者真正想說的事。"
+        },
+        {
+          "title": "沒有==興趣情境==，\n讀完很快就忘",
+          "body": "同樣的文法，放在孩子喜歡的動漫、遊戲或運動故事裡，記憶停留的時間與意願完全不同。"
+        },
+        {
+          "title": "每週一份小分量，\n比熬夜硬塞穩",
+          "body": "把閱讀拆成做得到的每週節奏，讓孩子能先自己讀、圈出疑問，再對照解析慢慢調整。"
+        }
+      ],
+      "takeaway": {
+        "label": "今晚就能試",
+        "title": "陪讀時多問==這一句==",
+        "points": [
+          "先別急著翻譯整段，請孩子挑出「看懂的一句」",
+          "把答錯的題目，記成「卡在單字還是句意？」",
+          "讓孩子覺得英文是在讀故事，而不只是考試"
+        ],
+        "example": "先有願意打開的理由，能力才練得起來。"
+      },
+      "voice": {
+        "hook": {"say": "單字背得很熟，閱讀測驗卻一直扣分嗎？", "show": "單字背得很熟，閱讀測驗卻一直扣分？"},
+        "point_1": {"say": "第一，只背單字表的中文解釋，放進長文章裡容易認不出來。", "show": "只背中文解釋，句子裡認不出來。"},
+        "point_2": {"say": "第二，缺乏孩子有興趣的情境，讀完很快就會忘記。", "show": "沒有興趣情境，讀完很快就忘。"},
+        "point_3": {"say": "第三，每週一份小分量穩定練習，比考前熬夜硬塞更有效。", "show": "每週一份小分量，比熬夜硬塞穩。"},
+        "takeaway": {"say": "今晚陪讀可以先不急著翻譯，讓孩子圈出他讀懂的那一句。", "show": "今晚先讓孩子挑出看懂的一句。"},
+        "cta": {"say": "如果這篇有幫到你，歡迎轉給需要的家長。點簡介看紙屬英文第一週教材。", "show": "歡迎分享給需要的家長，免費看第一週教材。"}
+      },
+      "caption_summary": "很多孩子其實很認真背單字，只是「背表格」跟「讀懂一篇文章」用到的能力不同。換成貼近孩子興趣的小篇幅閱讀，起步會溫和很多。",
+      "hashtags": ["紙屬英文", "台灣家長", "國中英文", "英文閱讀", "親子共學", "學習方法"]
+    },
+    {
+      "id": "ep04_exam_prepositions",
+      "format": "short_video",
+      "template": "exam_sprint",
+      "topic": "in / on / at time prepositions quick review",
+      "hook": {
+        "id": "h005",
+        "type": "timer",
+        "kicker": "段考快篩",
+        "text": "20 秒分清楚\n==in / on / at== 時間介系詞。",
+        "tease": "存起來，考前翻 5 秒就能確認。",
+        "hypothesis": "Fast structured flashcards + exam utility maximizes save rate."
+      },
+      "cards": [
+        {
+          "title": "大範圍時間",
+          "pattern": "in + 年 / 月 / 季節",
+          "example": "in **2026**  ·  in **May**  ·  in **winter**",
+          "tip": "一段較長的時間區間，用 in。"
+        },
+        {
+          "title": "特定哪一天",
+          "pattern": "on + 星期 / 日期 / 特定日子",
+          "example": "on **Monday**  ·  on **June 12**  ·  on **my birthday**",
+          "tip": "只要有「特定一天」的概念，就用 on。"
+        },
+        {
+          "title": "精準時間點",
+          "pattern": "at + 幾點幾分 / noon / night",
+          "example": "at **7:30**  ·  at **noon**  ·  at **night**",
+          "tip": "能指到時鐘上某個點，用 at。"
+        }
+      ],
+      "checklist": {
+        "label": "考前 10 秒快篩",
+        "title": "看到 ==morning== 要小心！",
+        "points": [
+          "in the morning（一般的早上）",
+          "on **Sunday** morning（特定某天的早上）",
+          "有加上星期或日期，就要改用 **on**"
+        ],
+        "example": "We have English class on Monday morning."
+      },
+      "voice": {
+        "hook": {"say": "二十秒分清楚，時間介系詞 in、on、at。", "show": "20 秒分清楚 in / on / at 時間介系詞。"},
+        "card_1": {"say": "第一，大範圍時間用 in，像是年分、月份跟季節。", "show": "大範圍時間：in + 年 / 月 / 季節。"},
+        "card_2": {"say": "第二，特定哪一天用 on，像是星期、日期或生日。", "show": "特定哪一天：on + 星期 / 日期。"},
+        "card_3": {"say": "第三，精準時間點用 at，像是七點半或中午。", "show": "精準時間點：at + 時刻 / noon。"},
+        "checklist": {"say": "最後提醒，看到特定某天的早上，要改成 on Sunday morning。", "show": "特定某天的早上，要改用 on。"},
+        "cta": {"say": "收藏起來，段考前再複習一次。更多教材介紹在簡介。", "show": "收藏起來，考前再練一次。"}
+      },
+      "caption_summary": "段考常把 in the morning 跟 on Monday morning 放在一起考。記住「有出現特定一天就升格用 on」，很快就能判斷。",
+      "hashtags": ["紙屬英文", "段考英文", "會考英文", "介系詞", "國中英文", "考前複習"]
+    },
+    {
+      "id": "ep05_product_paperbond",
+      "format": "short_video",
+      "template": "product_showcase",
+      "topic": "How PaperBond builds personalized weekly English workbooks",
+      "hook": {
+        "id": "h008",
+        "type": "product",
+        "kicker": "認識紙屬英文",
+        "text": "如果英文教材，\n是照你孩子的==興趣==寫的呢？",
+        "tease": "線上讀與答，紙筆也保留。",
+        "hypothesis": "Calm product clarity matching exact live-site claims converts curious parents into signups."
+      },
+      "steps": [
+        {
+          "title": "先認識孩子的程度與興趣",
+          "body": "挑 1–3 個孩子真的喜歡的主題（如動漫、遊戲、運動），不需先考試。"
+        },
+        {
+          "title": "每週一份個人化教材",
+          "body": "依程度與學校進度編寫，練習可對齊段考與會考的閱讀與文法能力。"
+        },
+        {
+          "title": "線上與紙筆並行，持續調整",
+          "body": "可線上閱讀作答或列印出來寫；教材完成會透過 LINE 通知家長。"
+        }
+      ],
+      "benefits": {
+        "label": "紙屬英文怎麼陪孩子讀",
+        "title": "給孩子==願意打開==的練習",
+        "points": [
+          "適用對象：國小高年級到國中生",
+          "家長可設定孩子交卷後是否先看答案",
+          "依已提交作答與回饋，調整後續教材難度"
+        ],
+        "example": "不用考試、不綁卡，先看第一週教材。"
+      },
+      "owner_approved_claims": [],
+      "voice": {
+        "hook": {"say": "如果英文教材，是照你孩子的興趣寫的呢？", "show": "如果英文教材，是照你孩子的興趣寫的呢？"},
+        "showcase": {"say": "紙屬英文只要三個步驟：先填程度與興趣，每週收到個人化教材，可以線上作答也可以列印。", "show": "選興趣 → 每週個人化教材 → 線上與紙筆並行。"},
+        "benefits": {"say": "適合國小高年級到國中生，家長還能決定交卷後要不要先顯示答案。", "show": "國小高年級到國中生適用，家長可控制解答顯示。"},
+        "cta": {"say": "想免費看第一週教材嗎？連結在簡介，歡迎幫孩子留一份起點。", "show": "免費看第一週教材，連結在簡介。"}
+      },
+      "caption_summary": "每週一份，只屬於你孩子的英文教材。線上讀與答，紙筆也保留；依程度、學校進度與已提交表現持續調整。建立資料不用考試、不綁卡（目前名額依官網即時顯示為準）。",
+      "hashtags": ["紙屬英文", "個人化教材", "國中英文", "台灣家長", "英文閱讀", "自主學習"]
+    },
+    {
+      "id": "ep06_carousel_reading_mistakes",
+      "format": "carousel",
+      "template": "carousel_cards",
+      "topic": "3 reading bottlenecks for Taiwanese junior-high students",
+      "hook": {
+        "type": "pain_point",
+        "text": "陪孩子練英文閱讀，最常見的 3 個卡關點",
+        "hypothesis": "High-utility structured 4:5 carousel earns saves and shares among parents."
+      },
+      "slides": [
+        {
+          "kicker": "家長陪讀筆記",
+          "title": "陪孩子練英文閱讀，\n最常見的 ==3 個卡關點==",
+          "body": "不需要逼孩子把整篇翻成中文，先把方向調對，進步會穩很多。",
+          "deco": "03"
+        },
+        {
+          "badge": "01",
+          "kicker": "卡關點一",
+          "title": "遇到一個不認識的字，就整段放棄",
+          "body": "真實閱讀本來就會遇到生字。先練習圈出「主詞＋動詞」，抓住句子大意，再決定那個字是不是關鍵。",
+          "example": "小練習：這句拿掉一個形容詞，還看得懂發生什麼事嗎？"
+        },
+        {
+          "badge": "02",
+          "kicker": "卡關點二",
+          "title": "內容跟生活距離太遠，讀兩行就分心",
+          "body": "對孩子來說，有興趣的主題會自然提高「願意讀完」的比例。先建立完讀感，再慢慢拉高難度。",
+          "example": "題材可以從動漫、遊戲、運動或美食故事開始。"
+        },
+        {
+          "badge": "03",
+          "kicker": "卡關點三",
+          "title": "只看對錯，沒分清楚「為什麼錯」",
+          "body": "同樣是答錯，有人是單字不懂，有人是漏看轉折詞 but / however。找到原因，下週才不會一直重複錯。",
+          "example": "檢討時可以問：是字不懂、句型亂掉，還是題目沒看完整？"
+        },
+        {
+          "kind": "cta",
+          "kicker": "紙屬英文 · PaperBond",
+          "title": "每週一份，\n從孩子興趣出發的英文教材",
+          "body": "線上讀與答，紙筆也保留。\n對齊段考與會考的閱讀與文法練習。",
+          "cta_button": "免費看第一週教材"
+        }
+      ],
+      "caption_summary": "把這篇存起來，下次孩子說「閱讀測驗好難、不想看」時，可以先試著用這三個小檢查找出卡住的地方。",
+      "hashtags": ["紙屬英文", "英文閱讀", "台灣家長", "國中英文", "親子陪讀"]
+    },
+    {
+      "id": "ep07_carousel_borrow_lend",
+      "format": "carousel",
+      "template": "carousel_cards",
+      "topic": "borrow vs lend vs keep",
+      "hook": {
+        "type": "contrast",
+        "text": "10 秒分清楚 borrow / lend / keep",
+        "hypothesis": "Visual direction contrast (in vs out vs hold) makes confusing verbs instantly memorable."
+      },
+      "slides": [
+        {
+          "kicker": "易混淆動詞",
+          "title": "10 秒分清楚\n==borrow / lend / keep==",
+          "body": "只要看「東西往哪個方向走」，段考就不會再搞混。",
+          "deco": "⇄"
+        },
+        {
+          "badge": "01",
+          "kicker": "方向：借進來 ←",
+          "title": "**borrow** ＝ 向別人借",
+          "body": "東西是「進到我這裡」。常見搭配：borrow + 物品 + **from** + 人。",
+          "example": "Can I borrow a pen from you?"
+        },
+        {
+          "badge": "02",
+          "kicker": "方向：借出去 →",
+          "title": "**lend** ＝ 借給別人",
+          "body": "東西是「從我這裡出去」。常見搭配：lend + 物品 + **to** + 人，或 lend + 人 + 物品。",
+          "example": "Could you lend me your ruler?\n= Could you lend your ruler to me?"
+        },
+        {
+          "badge": "03",
+          "kicker": "方向：持續持有 ●",
+          "title": "**keep** ＝ 持續保留、借用一段時間",
+          "body": "「借多久」要搭 **for + 一段時間** 時，用 **keep** 而不是 borrow，因為 borrow 是瞬間動作。",
+          "example": "You can keep this book for two weeks."
+        },
+        {
+          "kind": "cta",
+          "kicker": "考前收藏卡",
+          "title": "收藏起來，\n下次段考前看 10 秒。",
+          "body": "紙屬英文把國中核心文法放進孩子喜歡的故事裡，\n讓觀念不只是背過，而是真的讀得懂。",
+          "cta_button": "免費看第一週教材"
+        }
+      ],
+      "caption_summary": "borrow 是借進來、lend 是借出去，而「可以借兩週」要用 keep for two weeks。一張卡片就能幫孩子釐清最常考的三個動詞。",
+      "hashtags": ["紙屬英文", "國中英文", "英文文法", "易混淆單字", "段考複習"]
+    }
+  ]
+}

@@ -1,0 +1,62 @@
+{
+  "timezone": "Asia/Taipei",
+  "tts": {
+    "provider": "silent",
+    "cartesia": {
+      "model_id": "sonic-2",
+      "voice_id": "",
+      "language": "zh",
+      "speed": "normal"
+    },
+    "custom_cmd": {
+      "template": ""
+    }
+  },
+  "asr": {
+    "enabled": true,
+    "model": "small",
+    "min_similarity": 0.82
+  },
+  "render": {
+    "fps": 30,
+    "width": 1080,
+    "height": 1920,
+    "crf": 18,
+    "preset": "medium"
+  },
+  "audio": {
+    "target_lufs": -16.0,
+    "lufs_tolerance": 1.0,
+    "music_dir": "assets/music",
+    "music_gain_db": -24
+  },
+  "publishing": {
+    "enabled": false,
+    "adapter": "export",
+    "default_mode": "draft",
+    "default_time_local": "20:30",
+    "require_narration_verified": true,
+    "postiz": {
+      "base_url": "https://api.postiz.com/public/v1",
+      "api_key_env": "POSTIZ_API_KEY",
+      "integrations": {
+        "instagram": "",
+        "facebook": "",
+        "threads": "",
+        "youtube": "",
+        "tiktok": "",
+        "x": ""
+      },
+      "tiktok_defaults": {
+        "privacy_level": "PUBLIC_TO_EVERYONE",
+        "duet": false,
+        "stitch": false,
+        "comment": true,
+        "autoAddMusic": false,
+        "brand_content_toggle": false,
+        "brand_organic_toggle": true,
+        "content_posting_method": "DIRECT_POST"
+      }
+    }
+  }
+}

@@ -1,0 +1,83 @@
+{
+  "id": "paperbond",
+  "name_zh": "紙屬英文",
+  "name_en": "PaperBond",
+  "url": "https://paperbond.jjmowlab.com/",
+  "handle_hint": "@paperbond",
+  "verified_at": "2026-12-28",
+  "verified_source": "Live site HTML meta + production CSS tokens (assets/index-*.css)",
+  "tagline_zh": "每週一份，只屬於你孩子的英文教材。",
+  "promise_zh": "孩子願意讀，英文能力真的練得到",
+  "audience": {
+    "primary": "台灣國小高年級到國中生的家長（重視段考、會考、閱讀習慣）",
+    "secondary": "國中生本人（題目挑戰、單字文法）",
+    "language": "家長用繁體中文；英文例句必須正確自然"
+  },
+  "palette": {
+    "canvas": "#f3efe6",
+    "paper": "#fffdf8",
+    "paper_deep": "#ebe5d9",
+    "ink": "#18261f",
+    "text": "#3e413c",
+    "muted": "#6c6b63",
+    "rule": "#d8d0c1",
+    "rule_strong": "#9e978a",
+    "action": "#284f3e",
+    "action_deep": "#11544a",
+    "accent": "#a33e26",
+    "coast": "#092f31",
+    "sun": "#ffdb8e",
+    "page": "#fff9e9",
+    "marker": "#ffe3ad",
+    "success": "#316044",
+    "success_soft": "#e6efe8",
+    "error": "#873a35",
+    "error_soft": "#f5e7e4"
+  },
+  "fonts": {
+    "display_zh": "Noto Serif CJK TC",
+    "body_zh": "Noto Sans CJK TC",
+    "reading_en": "Noto Serif CJK TC",
+    "files": {
+      "serif_bold": "/usr/share/fonts/opentype/noto/NotoSerifCJK-Bold.ttc",
+      "serif_regular": "/usr/share/fonts/opentype/noto/NotoSerifCJK-Regular.ttc",
+      "sans_bold": "/usr/share/fonts/opentype/noto/NotoSansCJK-Bold.ttc",
+      "sans_regular": "/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc"
+    },
+    "ttc_index_tc": {"serif": 3, "sans": 3}
+  },
+  "motion": {
+    "ease_lift": [0.22, 1, 0.36, 1],
+    "ease_settle": [0.16, 1, 0.3, 1],
+    "principle": "紙張般沉穩的位移與淡入；揭曉時才使用螢光筆劃過、勾選印章等『滿足感』動作。不閃爍、不抖動、不用廉價音效轟炸。"
+  },
+  "voice": {
+    "do": [
+      "像一位懂教學、說話溫和但精準的家教老師",
+      "先給孩子思考空間，再給清楚的解析",
+      "用具體例句、具體情境說話",
+      "對家長誠實：說明能做到什麼、不能保證什麼"
+    ],
+    "dont": [
+      "製造焦慮（『再不補就來不及』）",
+      "誇大或保證成績（『保證A++』『包過』）",
+      "捏造比例、名次、學生見證、家長評價",
+      "廉價網路用語轟炸、大量 emoji、浮誇特效音"
+    ]
+  },
+  "cta": {
+    "primary_zh": "免費看第一週教材",
+    "secondary_zh": "收藏起來，考前再練一次",
+    "comment_prompt_zh": "留言你的答案，看看你跟孩子誰對",
+    "link_utm_base": "https://paperbond.jjmowlab.com/"
+  },
+  "safe_zone": {
+    "width": 1080,
+    "height": 1920,
+    "top": 230,
+    "bottom": 440,
+    "left": 84,
+    "right": 172,
+    "note": "Right rail reserved for like/comment/share buttons; bottom for caption + music bar across IG/TikTok/YT Shorts."
+  }
+}
