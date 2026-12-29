@@ -63,6 +63,12 @@ CREATE TABLE IF NOT EXISTS metrics (
     captured_at TEXT NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS metric_fields (
+    metric_id INTEGER PRIMARY KEY REFERENCES metrics(id),
+    fields TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS metrics_series ON metrics(episode_id, platform, captured_at);
+
 CREATE TABLE IF NOT EXISTS experiments (
     id TEXT PRIMARY KEY,
     brand_id TEXT NOT NULL,
@@ -104,7 +110,7 @@ def content_hash(obj: Any) -> str:
 def connect(db_path: Path | None = None) -> sqlite3.Connection:
     path = Path(db_path or config.DB_PATH)
     path.parent.mkdir(parents=True, exist_ok=True)
-    conn = sqlite3.connect(str(path))
+    conn = sqlite3.connect(str(path), timeout=20)
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA journal_mode=WAL;")
     conn.executescript(SCHEMA)

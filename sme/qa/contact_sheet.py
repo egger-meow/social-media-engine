@@ -19,16 +19,18 @@ def make_contact_sheet(
         n = 8
         timestamps = [round(max(0.2, min(duration_s - 0.25, duration_s * (i + 0.5) / n)), 2) for i in range(n)]
 
+    out_png.unlink(missing_ok=True)
     tmp_dir = out_png.parent / ".cs_frames"
     tmp_dir.mkdir(parents=True, exist_ok=True)
     thumbs: list[tuple[float, Image.Image]] = []
     tw, th = 270, 480
     for idx, ts in enumerate(timestamps):
         fp = tmp_dir / f"t_{idx:02d}.png"
+        fp.unlink(missing_ok=True)
         subprocess.run(
             ["ffmpeg", "-y", "-hide_banner", "-loglevel", "error", "-ss", f"{ts:.2f}",
              "-i", str(mp4_path), "-frames:v", "1", "-vf", f"scale={tw}:{th}", str(fp)],
-            check=False,
+            check=True, timeout=45,
         )
         if fp.exists():
             im = Image.open(fp).convert("RGB")
@@ -39,8 +41,8 @@ def make_contact_sheet(
     except OSError:
         pass
 
-    if not thumbs:
-        return out_png
+    if not thumbs or len(thumbs) != len(timestamps):
+        raise RuntimeError("incomplete video contact sheet")
 
     rows = (len(thumbs) + cols - 1) // cols
     pad = 16

@@ -47,6 +47,9 @@ def settings() -> dict:
 
 @lru_cache(maxsize=8)
 def load_brand(brand_id: str) -> dict:
+    import re
+    if not re.fullmatch(r"[A-Za-z0-9_-]{1,100}", brand_id):
+        raise ValueError("invalid brand id")
     base = BRANDS / brand_id
     if not base.is_dir():
         raise FileNotFoundError(f"unknown brand '{brand_id}' (expected {base})")

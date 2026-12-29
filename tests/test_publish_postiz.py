@@ -60,6 +60,7 @@ def test_postiz_payload_auth_and_reconcile(tmp_path: Path, monkeypatch):
     media_dir, ep, brand, cap = _setup_env(tmp_path, monkeypatch)
     qa = {"passed": True, "narration_verified": True, "evidence": fingerprint("c1", ep, media_dir)}
     (media_dir / "qa_report.json").write_text(json.dumps(qa), "utf-8")
+    monkeypatch.setenv("SME_ROLE", "publisher")
     monkeypatch.setenv("POSTIZ_API_KEY", "raw-secret-key")
 
     sess = MagicMock()
@@ -109,6 +110,7 @@ def test_postiz_payload_auth_and_reconcile(tmp_path: Path, monkeypatch):
     assert ad.publish_item(**args)["status"] == "failed"
     with db.connect() as conn:
         conn.execute("UPDATE publications SET next_retry_at='' WHERE status='failed'")
+    post_resp.json.return_value[0]["integration"] = "tt-1"
     sess.post.side_effect = [up_resp, post_resp]
     retried = reconcile_failed(ad, {"campaign_id": "c1", "episodes": [ep]}, brand, tmp_path / "out", mode="draft")
     assert len(retried) == 1 and retried[0]["status"] == "draft"

@@ -8,7 +8,7 @@ from zoneinfo import ZoneInfo
 
 from .. import db
 from ..captions import generate_captions
-from ..policy import SUPPORTED_PLATFORMS
+from ..policy import PolicyViolation, check_adapter
 
 DEFAULT_PLATFORMS = ["instagram", "facebook", "threads", "youtube", "tiktok", "x"]
 
@@ -23,10 +23,12 @@ def build_schedule_plan(
     time_local: str = "20:30",
 ) -> list[dict]:
     """Generate a calm daily schedule in Taiwan parent peak evening window (UTC ISO output)."""
-    plats = platforms or campaign.get("platforms") or DEFAULT_PLATFORMS
-    plats = [p for p in plats if p in SUPPORTED_PLATFORMS]
+    plats = platforms if platforms is not None else campaign.get("platforms", DEFAULT_PLATFORMS)
+    if not isinstance(plats, list) or not plats:
+        raise PolicyViolation("no publication platforms selected")
+    check_adapter("export", plats)
     tz = ZoneInfo(tz_name)
-    hh, mm = (int(x) for x in time_local.split(":", 1))
+    occupied = set()
     if start_date:
         base_d = datetime.strptime(start_date, "%Y-%m-%d").date()
     else:
@@ -35,12 +37,20 @@ def build_schedule_plan(
     cid = campaign["campaign_id"]
     plan: list[dict] = []
     for idx, ep in enumerate(campaign.get("episodes") or []):
-        dt_local = datetime(base_d.year, base_d.month, base_d.day, hh, mm, tzinfo=tz) + timedelta(days=idx)
+        offset = ep.get("day_offset", idx)
+        if type(offset) is not int or not 0 <= offset <= 365:
+            raise ValueError("invalid day_offset")
+        time = datetime.strptime(ep.get("time_local", time_local), "%H:%M").time()
+        dt_local = datetime.combine(base_d + timedelta(days=offset), time, tzinfo=tz)
         dt_utc = dt_local.astimezone(timezone.utc).replace(microsecond=0).isoformat().replace("+00:00", "Z")
         targets = list(dict.fromkeys(plats))
         if ep.get("format") == "carousel":
             targets = [p for p in targets if p != "youtube" and
                        (p != "x" or len(ep.get("slides", [])) <= 4)]
+        for p in targets:
+            if (p, dt_utc) in occupied:
+                raise PolicyViolation(f"schedule collision: {p} {dt_utc}")
+            occupied.add((p, dt_utc))
         caps = generate_captions(ep, cid, brand, targets)
         plan.append({
             "episode_id": ep["id"],
@@ -90,18 +100,21 @@ def reconcile_failed(adapter: PublishAdapter, campaign: dict, brand: dict, out_r
         plat = row["platform"]
         media_dir = out_root / cid / eid
         qa_path = media_dir / "qa_report.json"
-        qa_report = json.loads(qa_path.read_text("utf-8")) if qa_path.exists() else {}
-        cap = generate_captions(ep, cid, brand, [plat])[plat]
-        res = adapter.publish_item(
-            campaign_id=cid,
-            ep=ep,
-            media_dir=media_dir,
-            qa_report=qa_report,
-            platform=plat,
-            caption=cap,
-            scheduled_utc=row["scheduled_at"],
-            mode=row["mode"],
-            force=False,
-        )
+        try:
+            qa_report = json.loads(qa_path.read_text("utf-8")) if qa_path.exists() else {}
+            cap = generate_captions(ep, cid, brand, [plat])[plat]
+            res = adapter.publish_item(
+                campaign_id=cid,
+                ep=ep,
+                media_dir=media_dir,
+                qa_report=qa_report,
+                platform=plat,
+                caption=cap,
+                scheduled_utc=row["scheduled_at"],
+                mode=row["mode"],
+                force=False,
+            )
+        except (ValueError, PolicyViolation, OSError) as exc:
+            res = {"episode_id": eid, "platform": plat, "status": "blocked", "reason": type(exc).__name__}
         results.append(res)
     return results

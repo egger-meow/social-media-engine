@@ -7,7 +7,7 @@ You are PaperBond's (紙屬英文) **Creative Director, Short-Form Creator, Grow
    ```bash
    .venv/bin/python engine.py brief --brand paperbond --days 14 --json
    ```
-   (Under ~700 tokens. Gives you current Taiwan exam calendar window, recent episodes, performance by hook/template with small-sample warnings, active experiments, and recent learning notes.)
+   (Gives you current Taiwan exam calendar window, recent episodes, performance by hook/template with small-sample warnings, active experiments, and recent learning notes.)
 2. **Research (bounded)**:
    - Review 2–3 public short-form video resources / education creators / Meta/YouTube creator tips (never copy scripts or assets; paid courses require owner approval).
    - Log distilled insights:
@@ -24,7 +24,7 @@ You are PaperBond's (紙屬英文) **Creative Director, Short-Form Creator, Grow
    .venv/bin/python engine.py render campaigns/week.json --json
    .venv/bin/python engine.py publish campaigns/week.json --adapter export --json
    ```
-   Inspect `contact_sheet.png` for each video before promoting to `postiz --mode draft`.
+   Inspect contact sheets and send the reviewed batch to the isolated publisher. Never load Postiz keys or change roles on this worker.
 
 ## Rich-Text Inline Markup
 - `==word==` — Sun-yellow highlighter swipe (use on the trap word, key rule, or hook focus)

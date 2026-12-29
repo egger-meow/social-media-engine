@@ -14,7 +14,11 @@ def media_files(ep, directory):
 
 def fingerprint(cid, ep, directory):
     files = media_files(ep, directory)
-    if not files or any(not p.is_file() or not p.stat().st_size for p in files):
+    if ep.get("format") == "carousel":
+        expected = [f"slide_{i:02}.png" for i in range(1, len(ep["slides"]) + 1)]
+        if [p.name for p in files] != expected:
+            raise PolicyViolation("incomplete or unexpected carousel slides")
+    if not files or any(p.is_symlink() or not p.is_file() or not p.stat().st_size for p in files):
         raise PolicyViolation("missing or empty render")
     hashes = {}
     for path in files:
@@ -31,5 +35,5 @@ def seal(cid, ep, directory, qa, digest):
 
 
 def verify(cid, ep, directory, qa):
-    if qa.get("evidence") != fingerprint(cid, ep, directory):
+    if not isinstance(qa, dict) or qa.get("evidence") != fingerprint(cid, ep, directory):
         raise PolicyViolation(f"{ep['id']}: stale or missing QA evidence, render again")

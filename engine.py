@@ -5,6 +5,8 @@ from __future__ import annotations
 import argparse
 import json
 import sys
+import sqlite3
+import subprocess
 from pathlib import Path
 
 from sme import config, db
@@ -30,6 +32,18 @@ def _emit(data: dict, as_json: bool) -> None:
         print(json.dumps(data, ensure_ascii=False, indent=2))
 
 
+def cmd_ops(args):
+    from sme.operations import doctor, queue, backup
+    if args.cmd == "backup":
+        result = backup(Path(args.destination))
+    elif args.cmd == "queue":
+        result = queue()
+    else:
+        result = doctor()
+    _emit(result, args.json)
+    return int(bool(result.get("local_issues")))
+
+
 def cmd_validate(args) -> int:
     camp = _load_json(args.campaign)
     res = validate_campaign(camp, brand_override=args.brand)
@@ -46,6 +60,8 @@ def cmd_render(args) -> int:
     cid = camp["campaign_id"]
     b_id = args.brand or camp.get("brand", "paperbond")
     only = set(args.only.split(",")) if args.only else None
+    if only and not only.issubset({ep["id"] for ep in camp["episodes"]}):
+        raise ValueError("unknown episode in --only")
     results = []
     all_ok = True
     for ep in camp["episodes"]:
@@ -142,6 +158,10 @@ def cmd_studio(args):
 
 def cmd_plan(args) -> int:
     camp = _load_json(args.campaign)
+    validation = validate_campaign(camp, brand_override=args.brand)
+    if not validation["passed"]:
+        _emit(validation, args.json)
+        return 1
     cfg = config.settings()
     b_id = args.brand or camp.get("brand", "paperbond")
     brand = config.load_brand(b_id)
@@ -191,7 +211,6 @@ def cmd_publish(args) -> int:
 
     if adapter_name == "postiz":
         # Check the entire selection before any network call.
-        from sme.policy import check_publish_ready
         for slot in plan:
             ep = ep_map[slot["episode_id"]]
             directory = config.OUT / cid / ep["id"]
@@ -199,11 +218,25 @@ def cmd_publish(args) -> int:
             if not path.is_file() or not slot["platforms"]:
                 raise PolicyViolation(f"{ep['id']}: missing render or unsupported targets")
             report = _load_json(str(path))
-            check_publish_ready(report)
-            verify(cid, ep, directory, report)
             for platform in slot["platforms"]:
-                if not str(adapter.integrations.get(platform) or "").strip():
-                    raise PolicyViolation(f"missing integration: {platform}")
+                adapter.preflight(campaign_id=cid, ep=ep, media_dir=directory,
+                                  qa_report=report, platform=platform,
+                                  caption=slot["captions"][platform],
+                                  scheduled_utc=slot["scheduled_utc"], mode=mode)
+    if args.dry_run and adapter_name == "export":
+        from sme.policy import check_publish_ready
+        for slot in plan:
+            ep = ep_map[slot["episode_id"]]
+            directory = config.OUT / cid / ep["id"]
+            if not slot["platforms"]:
+                raise PolicyViolation("no supported targets")
+            report = _load_json(str(directory / "qa_report.json"))
+            check_publish_ready(report, require_narration_verified=False)
+            verify(cid, ep, directory, report)
+    if args.dry_run:
+        _emit({"dry_run": True, "adapter": adapter_name, "mode": mode,
+               "targets": sum(len(s["platforms"]) for s in plan)}, args.json)
+        return 0
     results = []
     any_fail = False
     for slot in plan:
@@ -251,7 +284,7 @@ def cmd_reconcile(args) -> int:
     adapter = _make_adapter(adapter_name, cfg)
     res = reconcile_failed(adapter, camp, brand, config.OUT, mode=args.mode or "draft")
     _emit({"adapter": adapter_name, "retried": len(res), "results": res}, args.json)
-    return int(any(r["status"] in ("failed", "unknown") for r in res))
+    return int(any(r["status"] in ("failed", "unknown", "blocked") for r in res))
 
 
 def cmd_brief(args) -> int:
@@ -270,7 +303,7 @@ def cmd_metrics(args) -> int:
         adapter = PostizAdapter(cfg)
         res = sync_postiz_metrics(adapter)
         _emit(res, args.json)
-        return 0
+        return int(bool(res["errors"]))
     return 1
 
 
@@ -339,6 +372,15 @@ def build_parser() -> argparse.ArgumentParser:
     def add_common(sp):
         sp.add_argument("--json", action="store_true", help="Compact single-line JSON output")
 
+    for name, help_text in (("doctor", "Offline dependencies and role check"),
+                            ("queue", "Inspect Postiz holds without network calls"),
+                            ("backup", "Create verified SQLite backup including WAL")):
+        sp = sub.add_parser(name, help=help_text)
+        if name == "backup":
+            sp.add_argument("destination")
+        add_common(sp)
+        sp.set_defaults(func=cmd_ops)
+
     sp = sub.add_parser("validate", help="Validate campaign schema, claims whitelist, English, and font glyphs")
     sp.add_argument("campaign")
     sp.add_argument("--brand")
@@ -394,13 +436,14 @@ def build_parser() -> argparse.ArgumentParser:
     sp.add_argument("--force", action="store_true")
     add_common(sp)
     sp.add_argument("--time")
+    sp.add_argument("--dry-run", action="store_true", help="Check without upload or reservation")
     sp.set_defaults(func=cmd_publish)
 
     sp = sub.add_parser("reconcile", help="Retry due failed publications")
     sp.add_argument("campaign")
     sp.add_argument("--brand")
     sp.add_argument("--adapter", default="postiz")
-    sp.add_argument("--mode")
+    sp.add_argument("--mode", choices=["draft", "schedule", "now"])
     add_common(sp)
     sp.set_defaults(func=cmd_reconcile)
 
@@ -479,6 +522,14 @@ def main(argv: list[str] | None = None) -> int:
     except PolicyViolation as exc:
         _emit({"error": "POLICY_VIOLATION", "message": str(exc)}, getattr(args, "json", False))
         return 2
+    except (ValueError, KeyError, TypeError, OSError, sqlite3.Error, subprocess.SubprocessError,
+            RuntimeError, AttributeError) as exc:
+        if not getattr(args, "json", False):
+            raise
+        # Secrets can appear in subprocess arguments, paths and remote exception bodies.
+        _emit({"error": type(exc).__name__, "command": args.cmd,
+               "message": str(exc)[:240] if isinstance(exc, ValueError) else "Check inputs and engine doctor"}, True)
+        return 1
 
 
 if __name__ == "__main__":

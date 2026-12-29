@@ -42,9 +42,9 @@ def check_adapter(adapter: str, platforms: list[str]) -> None:
 
 def check_publish_ready(qa_report: dict, require_narration_verified: bool = True) -> None:
     """Fail closed unless QA passed. Called by every network adapter before any request."""
-    if not qa_report:
+    if not isinstance(qa_report, dict) or not qa_report:
         raise PolicyViolation("no QA report: refusing to publish")
-    if qa_report.get("passed") is not True:
+    if qa_report.get("passed") is not True or any(c.get("status") == "fail" for c in qa_report.get("checks", [])):
         failed = [c["name"] for c in qa_report.get("checks", []) if c.get("status") == "fail"]
         raise PolicyViolation(f"QA failed ({', '.join(failed) or 'unknown'}): refusing to publish")
     if require_narration_verified and qa_report.get("narration_verified") is not True:

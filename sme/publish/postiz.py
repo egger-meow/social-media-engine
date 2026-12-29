@@ -3,12 +3,14 @@
 Strict rules:
 - Authorization header is the raw API key (per docs.postiz.com/public-api/posts/create).
 - Fails closed unless publishing.enabled=true, POSTIZ_API_KEY is set, integration ID is mapped,
-  QA passed, and narration ASR verification passed (when require_narration_verified=true).
+  QA passed, and narration ASR verification passed.
 - Idempotent via SQLite publications table; failures record backoff timestamps for reconcile.
 """
 from __future__ import annotations
 
 import os
+import hashlib
+from datetime import datetime, timezone
 import time
 from pathlib import Path
 
@@ -18,6 +20,13 @@ from .. import db
 from ..evidence import verify
 from ..policy import PolicyViolation, check_adapter, check_publish_ready
 from .base import PublishAdapter
+
+
+def check_schedule(mode, scheduled):
+    if mode == "schedule":
+        stamp = datetime.fromisoformat(scheduled)
+        if stamp.utcoffset() is None or stamp <= datetime.now(timezone.utc):
+            raise PolicyViolation("schedule requires a future timestamp with timezone")
 
 
 class PostizAdapter(PublishAdapter):
@@ -31,9 +40,11 @@ class PostizAdapter(PublishAdapter):
             raise PolicyViolation("only the approved Postiz cloud endpoint is enabled")
         self.api_key_env = str(self.pcfg.get("api_key_env") or "POSTIZ_API_KEY")
         self.integrations = dict(self.pcfg.get("integrations") or {})
-        self.session = session or requests.Session()
+        self.session = session if session is not None else requests.Session()
 
     def _headers(self) -> dict[str, str]:
+        if os.getenv("SME_ROLE", "creative") != "publisher":
+            raise PolicyViolation("creative worker cannot access Postiz")
         key = os.environ.get(self.api_key_env, "").strip()
         if not key:
             raise PolicyViolation(f"missing env var {self.api_key_env}: refusing to call Postiz API")
@@ -45,16 +56,20 @@ class PostizAdapter(PublishAdapter):
         resp.raise_for_status()
         return resp.json()
 
-    def upload_file(self, path: Path, adjust: bool = False) -> dict:
+    def upload_file(self, path: Path, *, expected: str, adjust: bool = False) -> dict:
         mime = "video/mp4" if path.suffix.lower() == ".mp4" else ("image/png" if path.suffix.lower() == ".png" else "image/jpeg")
-        with path.open("rb") as fh:
-            resp = self.session.post(
-                f"{self.base_url}/upload",
-                headers=self._headers(),
-                files={"file": (path.name, fh, mime)},
-                data={"adjust": "true" if adjust else "false"},
-                timeout=180, allow_redirects=False,
-            )
+        # Send the same immutable bytes that passed the last integrity check.
+        content = path.read_bytes()
+        if hashlib.sha256(content).hexdigest() != expected:
+            raise PolicyViolation("asset changed during upload")
+
+        resp = self.session.post(
+            f"{self.base_url}/upload",
+            headers=self._headers(),
+            files={"file": (path.name, content, mime)},
+            data={"adjust": "true" if adjust else "false"},
+            timeout=180, allow_redirects=False,
+        )
         resp.raise_for_status()
         data = resp.json()
         if data.get("status") == "processing" and data.get("id"):
@@ -121,7 +136,7 @@ class PostizAdapter(PublishAdapter):
             ],
         }
 
-    def publish_item(
+    def preflight(
         self,
         *,
         campaign_id: str,
@@ -148,39 +163,55 @@ class PostizAdapter(PublishAdapter):
 
         eid = ep["id"]
         existing = db.get_publication(eid, platform, self.name)
-        if existing and existing["status"] in ("scheduled", "draft", "published"):
-            if mode != existing["mode"]:
-                raise PolicyViolation("existing remote item in a different mode, review it in Postiz")
-            return {"episode_id": eid, "platform": platform, "adapter": self.name, "status": "skipped_duplicate", "remote_post_id": existing["remote_post_id"]}
-
         integration_id = str(self.integrations.get(platform) or "").strip()
         if not integration_id:
             raise PolicyViolation(f"no Postiz integration ID configured for platform '{platform}'")
 
         # Fail closed on missing auth before uploading anything
-        headers = self._headers()
+        self._headers()
         retries = int(existing["retries"]) + 1 if existing and existing["status"] == "failed" else 0
         payload_hash = db.content_hash({
             "evidence": qa_report["evidence"], "account": integration_id, "platform": platform,
             "caption": caption, "at": scheduled_utc, "mode": mode,
             "settings": self._platform_settings(platform, caption),
         })
+        if existing:
+            if existing["payload_hash"] != payload_hash:
+                raise PolicyViolation(f"{eid}/{platform}: different revision, account, mode or date under existing ID")
+            if existing["status"] in ("scheduled", "draft", "published", "submitted"):
+                return {"status": "skipped_duplicate", "remote_post_id": existing["remote_post_id"]}
+            if (existing["status"] != "failed" or existing["retries"] >= 5
+                    or existing["next_retry_at"] > db.now_iso()):
+                raise PolicyViolation(f"{eid}/{platform}: publication held ({existing['status']})")
+        check_schedule(mode, scheduled_utc)
+        return {"status": "ready", "integration": integration_id, "hash": payload_hash, "retries": retries}
+
+    def publish_item(self, *, campaign_id, ep, media_dir, qa_report, platform, caption,
+                     scheduled_utc, mode="draft", force=False):
+        ready = self.preflight(campaign_id=campaign_id, ep=ep, media_dir=media_dir,
+                               qa_report=qa_report, platform=platform, caption=caption,
+                               scheduled_utc=scheduled_utc, mode=mode)
+        eid = ep["id"]
+        if ready["status"] == "skipped_duplicate":
+            return dict(ready, episode_id=eid, platform=platform, adapter=self.name)
+        integration_id = ready["integration"]
+        payload_hash, retries = ready["hash"], ready["retries"]
+        headers = self._headers()
         if not db.reserve_post(eid, platform, self.name, mode, scheduled_utc, payload_hash):
             raise PolicyViolation(f"{eid}/{platform}: check publication state before resubmitting")
         submitted = False
         try:
             media_items: list[dict] = []
-            if ep.get("format") == "carousel":
-                for sl in sorted(media_dir.glob("slide_*.png")):
-                    up = self.upload_file(sl, adjust=False)
-                    media_items.append({"id": up["id"], "path": up["path"]})
-            else:
-                mp4 = media_dir / "video.mp4"
-                up = self.upload_file(mp4, adjust=False)
-                # Use 3000ms (or earlier) thumbnail timestamp when supported
-                item = {"id": up["id"], "path": up["path"], "thumbnailTimestamp": 1500}
+            for name, expected in sorted(qa_report["evidence"]["assets"].items()):
+                up = self.upload_file(media_dir / name, expected=expected)
+                if not up.get("id") or not up.get("path"):
+                    raise ValueError("incomplete media response")
+                item = {"id": up["id"], "path": up["path"]}
+                if name == "video.mp4":
+                    item["thumbnailTimestamp"] = 1500
                 media_items.append(item)
 
+            check_schedule(mode, scheduled_utc)
             payload = self.build_payload(
                 platform=platform,
                 integration_id=integration_id,
@@ -198,11 +229,15 @@ class PostizAdapter(PublishAdapter):
             )
             resp.raise_for_status()
             res = resp.json()
-            first = res[0] if isinstance(res, list) and res else res
+            if isinstance(res, list) and len(res) != 1:
+                raise ValueError("unexpected Postiz result count")
+            first = res[0] if isinstance(res, list) else res
+            if first.get("integration", integration_id) != integration_id:
+                raise ValueError("unexpected Postiz account")
             remote_id = str((first or {}).get("postId") or "")
             if not remote_id.strip():
                 raise ValueError("missing Postiz postId")
-            status = "draft" if mode == "draft" else ("published" if mode == "now" else "scheduled")
+            status = "draft" if mode == "draft" else ("submitted" if mode == "now" else "scheduled")
             db.upsert_publication(
                 episode_id=eid, platform=platform, adapter=self.name, mode=mode,
                 status=status, scheduled_at=scheduled_utc, remote_post_id=remote_id,
@@ -214,6 +249,6 @@ class PostizAdapter(PublishAdapter):
             db.upsert_publication(
                 episode_id=eid, platform=platform, adapter=self.name, mode=mode,
                 status=status, scheduled_at=scheduled_utc, payload_hash=payload_hash,
-                retries=retries, last_error=str(exc),
+                retries=retries, last_error=type(exc).__name__,
             )
-            return {"episode_id": eid, "platform": platform, "adapter": self.name, "status": status, "error": str(exc)}
+            return {"episode_id": eid, "platform": platform, "adapter": self.name, "status": status, "error": type(exc).__name__}

@@ -12,7 +12,8 @@ from ..evidence import seal, verify
 from ..policy import PolicyViolation
 from ..audio.asr import verify_audio
 from ..audio.mix import mix_master
-from ..audio.tts import synthesize
+from ..audio.tts import synthesize, effective_tts
+from ..locks import exclusive
 from ..qa.gate import run_qa
 from .hyperframes import render_hyperframes
 from .posts import render_carousel, render_cover
@@ -41,6 +42,14 @@ def render_episode(
     force: bool = False,
     subtitles: bool = True,
 ) -> dict:
+    import re
+    if not all(re.fullmatch(r"[a-zA-Z0-9_-]{1,100}", value) for value in (campaign_id, ep["id"])):
+        raise PolicyViolation("invalid render id")
+    with exclusive(config.OUT / campaign_id / ep["id"] / ".render.lock"):
+        return _render(ep, campaign_id, brand_id, force, subtitles)
+
+
+def _render(ep, campaign_id, brand_id, force, subtitles):
     cfg = config.settings()
     config.ensure_dirs()
     b_id = brand_id or "paperbond"
@@ -53,22 +62,23 @@ def render_episode(
     digest = db.content_hash({
         "episode": ep,
         "brand_id": b_id,
-        "tts": cfg["tts"], "asr": cfg["asr"], "brand": brand.raw,
+        "tts": effective_tts(cfg), "asr": cfg["asr"], "brand": brand.raw,
         "render": cfg["render"],
         "audio": cfg["audio"],
         "subtitles": subtitles,
-        "engine_ver": "0.2.0",
+        "engine_ver": "0.3.0",
     })
 
     existing = db.get_episode(eid)
     qa_path = out_dir / "qa_report.json"
     if tpl != "hyperframes" and not force and existing and existing["content_hash"] == digest and qa_path.exists():
-        qa = json.loads(qa_path.read_text("utf-8"))
         try:
+            qa = json.loads(qa_path.read_text("utf-8"))
             verify(campaign_id, ep, out_dir, qa)
-        except PolicyViolation:
+        except (PolicyViolation, ValueError):
             qa = {}
-        if qa.get("passed") and qa.get("render_key") == digest:
+        if (qa.get("passed") is True and qa.get("render_key") == digest
+                and all((out_dir / name).is_file() for name in ("contact_sheet.png", "cover.png"))):
             return {"episode_id": eid, "cached": True, "output_dir": str(out_dir), "qa": qa}
 
     out_dir.mkdir(parents=True, exist_ok=True)

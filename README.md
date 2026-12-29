@@ -59,3 +59,19 @@ python engine.py publish selected.json --adapter export
 Open the reported index.html locally. Studio previews the first scene at 1.5 seconds without calling TTS, encoding video or contacting social services. Put alternative openings in the campaign's top-level openings map keyed by episode ID. Include a unique id, type, text, hypothesis and optionally say. Pick creates a new file and updates narration. Use it before scheduling. Keep IDs unique across batches because SQLite tracks one publication per episode ID, platform and adapter. For a separate experiment allocate a new episode ID.
 
 The example has five shorts and two five-slide carousels. The plan excludes YouTube carousels and X sets over four images. Check actual platform/account capabilities separately. Treat the plan as a proposal. Review the copy, contact sheets and video before any live run. The silent provider produces effects-only previews and cannot pass the Postiz narration check.
+
+## Reliability checks · v0.3
+
+Use Linux with Python 3.11+, FFmpeg, ffprobe and Noto CJK. The creative worker now defaults to offline export. Keep Postiz credentials on a separate account. Read [operations](docs/OPERATIONS.md) before upgrading a publisher.
+
+```sh
+python engine.py doctor --json
+make check
+make rehearsal
+python engine.py queue --json
+python engine.py backup state/snapshot.sqlite3 --json
+```
+
+Rehearsal uses a temporary database, local templates, silent narration and a separate cache. It checks repeat renders, the review page, export counts and SQLite backup. It does not authorize social accounts or verify live delivery. The default runs the full example batch. Set `CAMPAIGN=path/to/batch.json` to test a smaller built-in campaign.
+
+Plan seven days with multiple slots by setting `day_offset` (zero-based) and `time_local` (24-hour local time) per episode. For example, set a carousel to `{"day_offset": 0, "time_local": "12:30"}` and the first short to `{"day_offset": 0, "time_local": "20:30"}`. Omitted offsets default to the episode's index. Per-episode times override the CLI default. Duplicate times on the same platform are rejected.

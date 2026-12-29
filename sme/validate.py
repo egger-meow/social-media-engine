@@ -250,13 +250,24 @@ def validate_campaign(campaign: dict, brand_override: str | None = None) -> dict
         errors.append("missing top-level campaign_id")
     brand_id = brand_override or str(campaign.get("brand", "paperbond")).strip()
     brand = load_brand(brand_id)
+    from .policy import SUPPORTED_PLATFORMS
+    if "platforms" in campaign:
+        targets = campaign["platforms"]
+        if (not isinstance(targets, list) or not targets or
+                any(not isinstance(t, str) or t not in SUPPORTED_PLATFORMS for t in targets)):
+            errors.append("platforms must be a non-empty list of supported platforms")
     episodes = campaign.get("episodes") or []
+    if not isinstance(episodes, list):
+        episodes = []
     if not episodes:
         errors.append("campaign.episodes must be a non-empty list")
 
     seen_ids: set[str] = set()
     summaries: list[dict] = []
     for ep in episodes:
+        if not isinstance(ep, dict):
+            errors.append("expected episode object")
+            continue
         eid = str(ep.get("id", "")).strip()
         if not isinstance(ep.get("id"), str) or not re.fullmatch(r"[a-zA-Z0-9_-]{1,100}", ep["id"]):
             errors.append("invalid episode id")

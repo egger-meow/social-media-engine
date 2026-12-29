@@ -2,6 +2,8 @@
 from __future__ import annotations
 
 import difflib
+from collections import Counter
+from ..locks import exclusive
 import hashlib
 import json
 import re
@@ -9,7 +11,7 @@ from pathlib import Path
 
 _PUNCT_RE = re.compile(r"[\s，。！？；：、,.!?;:\"'「」『』（）()\[\]\-—–_/]+")
 _CRITICAL_NUM = re.compile(r"\d+(?:\.\d+)?%?")
-_CRITICAL_ENG = re.compile(r"[A-Za-z]{2,}(?:'[A-Za-z]+)?")
+_CRITICAL_ENG = re.compile(r"[A-Za-z]+(?:'[A-Za-z]+)?")
 
 _WHISPER_MODELS: dict[str, object] = {}
 
@@ -35,15 +37,18 @@ def compare_transcript(expected_subtitle: str, actual_transcript: str, min_simil
     if not exp_n:
         return {"passed": True, "similarity": 1.0, "missing_critical": [], "expected": expected_subtitle, "actual": actual_transcript}
     sim = difflib.SequenceMatcher(None, exp_n, act_n).ratio()
-    critical = extract_critical_tokens(expected_subtitle)
-    act_low = (actual_transcript or "").lower()
-    missing = [tok for tok in critical if tok not in act_low and tok not in act_n]
-    passed = sim >= min_similarity and not missing
+    def tokens(text):
+        return re.findall(r"[a-z]+(?:'[a-z]+)?|[0-9]+(?:[.][0-9]+)?%?", text.lower())
+    expected = tokens(expected_subtitle)
+    actual = tokens(actual_transcript)
+    missing = list((Counter(expected) - Counter(actual)).elements())
+    passed = sim >= min_similarity and expected == actual
     return {
         "passed": passed,
         "similarity": round(sim, 3),
         "min_similarity": min_similarity,
         "missing_critical": missing,
+        "critical_sequence_match": expected == actual,
         "expected": expected_subtitle,
         "actual": actual_transcript,
     }
@@ -68,9 +73,13 @@ def verify_audio(wav_path: Path, expected_subtitle: str, cfg: dict, cache_dir: P
     min_sim = float(asr_cfg.get("min_similarity", 0.82))
     digest = _file_sha(wav_path)
     cache_file = (cache_dir / "asr" / f"{digest}_{model_name}.json") if cache_dir else None
+    transcript = None
     if cache_file and cache_file.exists():
-        transcript = json.loads(cache_file.read_text("utf-8"))["transcript"]
-    else:
+        try:
+            transcript = json.loads(cache_file.read_text("utf-8"))["transcript"]
+        except (ValueError, TypeError, KeyError):
+            pass
+    if not isinstance(transcript, str):
         if model_name not in _WHISPER_MODELS:
             _WHISPER_MODELS[model_name] = WhisperModel(model_name, device="cpu", compute_type="int8")
         model = _WHISPER_MODELS[model_name]
@@ -78,7 +87,10 @@ def verify_audio(wav_path: Path, expected_subtitle: str, cfg: dict, cache_dir: P
         transcript = "".join(seg.text for seg in segments).strip()
         if cache_file:
             cache_file.parent.mkdir(parents=True, exist_ok=True)
-            cache_file.write_text(json.dumps({"transcript": transcript}, ensure_ascii=False), "utf-8")
+            with exclusive(cache_file.with_suffix(".lock")):
+                tmp = cache_file.with_suffix(".tmp")
+                tmp.write_text(json.dumps({"transcript": transcript}, ensure_ascii=False), "utf-8")
+                tmp.replace(cache_file)
 
     cmp_res = compare_transcript(expected_subtitle, transcript, min_similarity=min_sim)
     return {

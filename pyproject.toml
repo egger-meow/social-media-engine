@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "paperbond-social-media-engine"
-version = "0.1.0"
+version = "0.3.0"
 description = "Agent-native organic marketing engine for PaperBond (紙屬英文)"
 requires-python = ">=3.11"
 dependencies = [

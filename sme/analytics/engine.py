@@ -3,6 +3,9 @@ from __future__ import annotations
 
 import csv
 import json
+import math
+from zoneinfo import ZoneInfo
+from ..policy import SUPPORTED_PLATFORMS
 from collections import defaultdict
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
@@ -12,7 +15,7 @@ from .. import db
 
 def taiwan_exam_hint(today: date | None = None) -> dict:
     """Return current Taiwan junior-high academic calendar phase for timely exam_sprint topics."""
-    d = today or date.today()
+    d = today or datetime.now(ZoneInfo("Asia/Taipei")).date()
     m, day = d.month, d.day
     if m == 1 and day <= 20:
         return {"phase": "上學期第三次段考", "focus": "期末文法總複習、閱讀測驗時間分配", "exam_sprint_priority": "high"}
@@ -33,76 +36,93 @@ def taiwan_exam_hint(today: date | None = None) -> dict:
     return {"phase": "上學期第三次段考準備", "focus": "期末整合題型、考前 10 秒快篩", "exam_sprint_priority": "high"}
 
 
+FIELDS = ("views", "avg_watch_s", "completion_rate", "likes", "comments",
+          "saves", "shares", "link_clicks", "qualified_signups")
+
+
+def _snapshot(conn, r, default_source):
+    eid, plat = r.get("episode_id"), r.get("platform")
+    if not isinstance(eid, str) or not eid.strip() or plat not in SUPPORTED_PLATFORMS:
+        raise ValueError("missing episode or unsupported platform")
+    stamp = datetime.fromisoformat(r.get("captured_at") or db.now_iso())
+    if stamp.utcoffset() is None:
+        raise ValueError("metric timestamp requires timezone")
+    values = {}
+    for field in FIELDS:
+        value = r.get(field)
+        if value is None or value == "":
+            continue
+        num = float(value)
+        if isinstance(value, bool) or not math.isfinite(num) or num < 0:
+            raise ValueError(f"invalid {field}")
+        if field == "completion_rate" and num > 1:
+            raise ValueError("completion_rate must be 0..1")
+        if field not in ("avg_watch_s", "completion_rate"):
+            if not num.is_integer() or num >= 2**63:
+                raise ValueError(f"invalid count: {field}")
+            num = int(num)
+        values[field] = num
+    if not values:
+        raise ValueError("no recognized metrics")
+    # Only column names from the static allowlist are interpolated.
+    cols = ", ".join(values)
+    placeholders = ", ".join("?" for _ in values)
+    cursor = conn.execute(
+        f"INSERT INTO metrics (episode_id, platform, source, captured_at, {cols}) "
+        f"VALUES (?, ?, ?, ?, {placeholders})",
+        (eid.strip(), plat, r.get("source") or default_source,
+         stamp.astimezone(timezone.utc).isoformat(), *values.values()))
+    conn.execute("INSERT INTO metric_fields VALUES (?, ?)", (cursor.lastrowid, json.dumps(list(values))))
+
+
 def import_metrics(path: Path, db_path: Path | None = None) -> dict:
     """Import real metrics from CSV or JSON. Never invents values."""
     count = 0
     if path.suffix.lower() == ".json":
         rows = json.loads(path.read_text("utf-8"))
         if isinstance(rows, dict):
-            rows = rows.get("metrics") or [rows]
+            rows = rows.get("metrics", [rows])
     elif path.suffix.lower() == ".csv":
         with path.open("r", encoding="utf-8-sig", newline="") as fh:
             rows = list(csv.DictReader(fh))
     else:
         raise ValueError(f"unsupported metrics file format: {path.suffix} (use .json or .csv)")
 
-    for r in rows:
-        eid = str(r.get("episode_id", "")).strip()
-        plat = str(r.get("platform", "")).strip()
-        if not eid or not plat:
-            continue
-        db.record_metric(
-            episode_id=eid,
-            platform=plat,
-            views=int(r.get("views") or 0),
-            avg_watch_s=float(r.get("avg_watch_s") or 0),
-            completion_rate=float(r.get("completion_rate") or 0),
-            likes=int(r.get("likes") or 0),
-            comments=int(r.get("comments") or 0),
-            saves=int(r.get("saves") or 0),
-            shares=int(r.get("shares") or 0),
-            link_clicks=int(r.get("link_clicks") or 0),
-            qualified_signups=int(r.get("qualified_signups") or 0),
-            source=str(r.get("source") or path.name),
-            captured_at=r.get("captured_at") or None,
-            db_path=db_path,
-        )
-        count += 1
+    if not isinstance(rows, list):
+        raise ValueError("expected metric rows")
+    with db.connect(db_path) as conn:
+        for index, r in enumerate(rows, 1):
+            if not isinstance(r, dict):
+                raise ValueError(f"invalid row {index}")
+            try:
+                _snapshot(conn, r, path.name)
+            except (ValueError, TypeError) as exc:
+                raise ValueError(f"invalid metrics row {index}: {exc}") from exc
+            count += 1
     return {"imported": count, "source": str(path)}
 
 
 def _group_perf(rows: list[dict], key_field: str) -> list[dict]:
-    buckets: dict[tuple, dict] = defaultdict(lambda: {
-        "n": 0, "views": 0, "saves": 0, "shares": 0, "comments": 0,
-        "clicks": 0, "signups": 0, "completion_sum": 0.0,
-    })
-    for r in rows:
-        k = (r["platform"], r["format"], r.get(key_field) or "unknown")
-        b = buckets[k]
-        b["n"] += 1
-        b["views"] += int(r["views"])
-        b["saves"] += int(r["saves"])
-        b["shares"] += int(r["shares"])
-        b["comments"] += int(r["comments"])
-        b["clicks"] += int(r["link_clicks"])
-        b["signups"] += int(r["qualified_signups"])
-        b["completion_sum"] += float(r["completion_rate"])
-
+    buckets = defaultdict(list)
+    for row in rows:
+        key = row["platform"], row["format"], row.get(key_field) or "unknown"
+        buckets[key].append(row)
     out = []
-    for (plat, fmt, val), b in sorted(buckets.items(), key=lambda kv: (-kv[1]["signups"], -kv[1]["saves"], -kv[1]["views"])):
-        views = b["views"]
-        n = b["n"]
+    for (platform, fmt, val), group in buckets.items():
+        views = [r["views"] for r in group if "views" in r]
+        completions = [r["completion_rate"] for r in group if "completion_rate" in r]
+        signups = [r["qualified_signups"] for r in group if "qualified_signups" in r]
+        paired = [r for r in group if "saves" in r and r.get("views")]
+        base = sum(r["views"] for r in paired)
         out.append({
-            "platform": plat,
-            "format": fmt,
-            key_field: val,
-            "sample_size": n,
-            "views": views,
-            "avg_completion": round(b["completion_sum"] / max(1, n), 3),
-            "save_rate": round(b["saves"] / max(1, views), 4) if views else 0.0,
-            "signups": b["signups"],
-            "low_sample_warning": (n < 5 or views < 500),
+            "platform": platform, "format": fmt, key_field: val, "sample_size": len(group),
+            "views": sum(views) if views else None,
+            "avg_completion": round(sum(completions) / len(completions), 3) if completions else None,
+            "save_rate": round(sum(r["saves"] for r in paired) / base, 4) if base else None,
+            "signups": sum(signups) if signups else None,
+            "low_sample_warning": len(views) < 5 or sum(views) < 500,
         })
+    out.sort(key=lambda r: (r["signups"] or 0, r["save_rate"] or 0, r["views"] or 0), reverse=True)
     return out[:12]
 
 
@@ -110,18 +130,20 @@ def build_grokbot_brief(brand_id: str = "paperbond", days: int = 14, db_path: Pa
     """Emit a token-efficient strategic brief (< 700 tokens) for Grokbot's weekly batch planning."""
     cutoff = (datetime.now(timezone.utc) - timedelta(days=days)).replace(microsecond=0).isoformat().replace("+00:00", "Z")
     with db.connect(db_path) as conn:
-        rows = [
-            dict(r)
-            for r in conn.execute(
-                """
-                SELECT m.*, e.format, e.template, e.hook_type
-                FROM metrics m
-                JOIN episodes e ON e.id = m.episode_id
-                WHERE e.brand_id = ? AND m.captured_at >= ?
-                """,
-                (brand_id, cutoff),
-            ).fetchall()
-        ]
+        snapshots = conn.execute("""
+            SELECT m.*, e.format, e.template, e.hook_type, f.fields
+            FROM metrics m JOIN episodes e ON e.id = m.episode_id
+            LEFT JOIN metric_fields f ON f.metric_id = m.id
+            WHERE e.brand_id = ? AND julianday(m.captured_at) >= julianday(?)
+            ORDER BY julianday(m.captured_at) DESC, m.id DESC
+        """, (brand_id, cutoff))
+        latest = {}
+        for r in snapshots:
+            key = r["episode_id"], r["platform"]
+            entry = latest.setdefault(key, {k: r[k] for k in ("platform", "format", "template", "hook_type")})
+            for field in json.loads(r["fields"]) if r["fields"] else FIELDS:
+                entry.setdefault(field, r[field])
+        rows = list(latest.values())
 
     recent = db.recent_episodes(brand_id, limit=10, db_path=db_path)
     active_exps = db.list_experiments(brand_id, status="active", db_path=db_path)[:5]
@@ -164,31 +186,24 @@ def sync_postiz_metrics(adapter, db_path: Path | None = None) -> dict:
     errors: list[str] = []
     with db.connect(db_path) as conn:
         rows = conn.execute(
-            "SELECT * FROM publications WHERE adapter='postiz' AND remote_post_id != '' AND status IN ('scheduled','published')"
+            "SELECT * FROM publications WHERE adapter='postiz' AND remote_post_id != '' AND status IN ('scheduled','published','submitted')"
         ).fetchall()
     headers = adapter._headers()
     for r in rows:
         pid = r["remote_post_id"]
         try:
-            resp = adapter.session.get(f"{adapter.base_url}/analytics/post/{pid}", headers=headers, timeout=30)
+            resp = adapter.session.get(f"{adapter.base_url}/analytics/post/{pid}", headers=headers, timeout=30, allow_redirects=False)
             resp.raise_for_status()
             data = resp.json()
             # Map common metric keys defensively without inventing missing values
             vals = data if isinstance(data, dict) else {}
-            db.record_metric(
-                episode_id=r["episode_id"],
-                platform=r["platform"],
-                views=int(vals.get("views") or vals.get("impressions") or 0),
-                likes=int(vals.get("likes") or 0),
-                comments=int(vals.get("comments") or 0),
-                saves=int(vals.get("saves") or 0),
-                shares=int(vals.get("shares") or 0),
-                link_clicks=int(vals.get("clicks") or 0),
-                source="postiz_api",
-                db_path=db_path,
-            )
+            row = {k: vals[k] for k in FIELDS if k in vals}
+            if "clicks" in vals:
+                row.setdefault("link_clicks", vals["clicks"])
+            with db.connect(db_path) as conn:
+                _snapshot(conn, dict(row, episode_id=r["episode_id"], platform=r["platform"]), "postiz_api")
             synced += 1
         except Exception as exc:
-            errors.append(f"{r['episode_id']}/{r['platform']}: {exc}")
+            errors.append(f"{r['episode_id']}/{r['platform']}: {type(exc).__name__}")
     return {"synced": synced, "errors": errors[:10]}
 

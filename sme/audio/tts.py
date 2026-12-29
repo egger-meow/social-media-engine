@@ -13,6 +13,8 @@ from pathlib import Path
 import numpy as np
 import requests
 
+from ..locks import exclusive
+
 SR = 48000
 
 
@@ -50,6 +52,15 @@ def _resample_48k_mono(src: Path, dst: Path) -> None:
     subprocess.run(cmd, check=True)
 
 
+def effective_tts(cfg):
+    settings = dict(cfg.get("tts", {}))
+    if settings.get("provider") == "cartesia":
+        voice = dict(settings.get("cartesia", {}))
+        voice["voice_id"] = voice.get("voice_id") or os.getenv("CARTESIA_VOICE_ID", "")
+        settings["cartesia"] = voice
+    return settings
+
+
 def _tts_key(text: str, tts_cfg: dict) -> str:
     provider = tts_cfg.get("provider", "silent")
     payload = {
@@ -64,7 +75,12 @@ def _tts_key(text: str, tts_cfg: dict) -> str:
 
 def synthesize(text: str, cfg: dict, cache_dir: Path) -> dict:
     """Synthesize text to a 48kHz mono PCM WAV, cached by content hash."""
-    tts_cfg = cfg.get("tts", {})
+    tts_cfg = effective_tts(cfg)
+    with exclusive(cache_dir / "tts" / (_tts_key(text, tts_cfg) + ".lock")):
+        return _cached(text, tts_cfg, cache_dir)
+
+
+def _cached(text, tts_cfg, cache_dir):
     provider = tts_cfg.get("provider", "silent")
     digest = _tts_key(text, tts_cfg)
     tdir = cache_dir / "tts"
@@ -73,10 +89,17 @@ def synthesize(text: str, cfg: dict, cache_dir: Path) -> dict:
     meta_path = tdir / f"{digest}.json"
 
     if out_wav.exists() and meta_path.exists():
-        meta = json.loads(meta_path.read_text("utf-8"))
-        meta["cached"] = True
-        meta["path"] = str(out_wav)
-        return meta
+        try:
+            meta = json.loads(meta_path.read_text("utf-8"))
+            if (isinstance(meta, dict) and meta.get("hash") == digest
+                    and meta.get("provider") == provider
+                    and meta.get("synthetic_silence") is (provider == "silent" or not text.strip())
+                    and meta.get("sha256") == hashlib.sha256(out_wav.read_bytes()).hexdigest()
+                    and meta.get("duration") == round(wav_duration(out_wav), 3)):
+                return {**meta, "cached": True, "path": str(out_wav)}
+        except (ValueError, EOFError, wave.Error):
+            pass
+        meta_path.unlink(missing_ok=True)
 
     synthetic_silence = False
     if provider == "silent" or not text.strip():
@@ -103,7 +126,7 @@ def synthesize(text: str, cfg: dict, cache_dir: Path) -> dict:
             "Cartesia-Version": "2024-06-10",
             "Content-Type": "application/json",
         }
-        resp = requests.post("https://api.cartesia.ai/tts/bytes", headers=headers, json=body, timeout=60)
+        resp = requests.post("https://api.cartesia.ai/tts/bytes", headers=headers, json=body, timeout=60, allow_redirects=False)
         resp.raise_for_status()
         tmp_wav = tdir / f"{digest}.raw.wav"
         tmp_wav.write_bytes(resp.content)
@@ -118,7 +141,7 @@ def synthesize(text: str, cfg: dict, cache_dir: Path) -> dict:
         raw_wav = tdir / f"{digest}.raw.wav"
         txt_file.write_text(text, "utf-8")
         cmd_str = tpl.format(text_file=shlex.quote(str(txt_file)), out_wav=shlex.quote(str(raw_wav)))
-        subprocess.run(cmd_str, shell=True, check=True)
+        subprocess.run(shlex.split(cmd_str), check=True, timeout=180)
         _resample_48k_mono(raw_wav, out_wav)
         raw_wav.unlink(missing_ok=True)
         txt_file.unlink(missing_ok=True)
@@ -131,8 +154,11 @@ def synthesize(text: str, cfg: dict, cache_dir: Path) -> dict:
         "duration": round(dur, 3),
         "provider": provider,
         "hash": digest,
+        "sha256": hashlib.sha256(out_wav.read_bytes()).hexdigest(),
         "synthetic_silence": synthetic_silence,
         "cached": False,
     }
-    meta_path.write_text(json.dumps(meta, ensure_ascii=False, indent=2), "utf-8")
+    tmp = meta_path.with_suffix(".tmp")
+    tmp.write_text(json.dumps(meta, ensure_ascii=False, indent=2), "utf-8")
+    tmp.replace(meta_path)
     return meta
