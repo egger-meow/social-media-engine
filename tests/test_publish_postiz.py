@@ -5,6 +5,7 @@ from unittest.mock import MagicMock
 import pytest
 
 from sme import config, db
+from sme.evidence import fingerprint
 from sme.captions import generate_captions
 from sme.policy import PolicyViolation
 from sme.publish.base import reconcile_failed
@@ -57,7 +58,8 @@ def test_postiz_fails_closed_when_disabled_or_unverified(tmp_path: Path, monkeyp
 
 def test_postiz_payload_auth_and_reconcile(tmp_path: Path, monkeypatch):
     media_dir, ep, brand, cap = _setup_env(tmp_path, monkeypatch)
-    (media_dir / "qa_report.json").write_text(json.dumps({"passed": True, "narration_verified": True}), "utf-8")
+    qa = {"passed": True, "narration_verified": True, "evidence": fingerprint("c1", ep, media_dir)}
+    (media_dir / "qa_report.json").write_text(json.dumps(qa), "utf-8")
     monkeypatch.setenv("POSTIZ_API_KEY", "raw-secret-key")
 
     sess = MagicMock()
@@ -79,7 +81,7 @@ def test_postiz_payload_auth_and_reconcile(tmp_path: Path, monkeypatch):
     ad = PostizAdapter(cfg, session=sess)
     r = ad.publish_item(
         campaign_id="c1", ep=ep, media_dir=media_dir,
-        qa_report={"passed": True, "narration_verified": True},
+        qa_report=qa,
         platform="instagram", caption=cap["instagram"],
         scheduled_utc="2026-12-29T12:30:00Z", mode="draft",
     )
@@ -95,17 +97,30 @@ def test_postiz_payload_auth_and_reconcile(tmp_path: Path, monkeypatch):
     # Duplicate call is idempotently skipped
     r_dup = ad.publish_item(
         campaign_id="c1", ep=ep, media_dir=media_dir,
-        qa_report={"passed": True, "narration_verified": True},
+        qa_report=qa,
         platform="instagram", caption=cap["instagram"],
         scheduled_utc="2026-12-29T12:30:00Z", mode="draft",
     )
     assert r_dup["status"] == "skipped_duplicate"
 
-    # Simulate failed tiktok item due for retry -> reconcile picks it up
-    db.upsert_publication(
-        episode_id="ep1", platform="tiktok", adapter="postiz", mode="draft",
-        status="failed", scheduled_at="2026-12-29T12:30:00Z", retries=1, backoff_minutes=-1,
-    )
+    args = dict(campaign_id="c1", ep=ep, media_dir=media_dir, qa_report=qa,
+                platform="tiktok", caption=cap["tiktok"], scheduled_utc="2026-12-29T12:30:00Z")
+    sess.post.side_effect = [TimeoutError("upload failed")]
+    assert ad.publish_item(**args)["status"] == "failed"
+    with db.connect() as conn:
+        conn.execute("UPDATE publications SET next_retry_at='' WHERE status='failed'")
     sess.post.side_effect = [up_resp, post_resp]
     retried = reconcile_failed(ad, {"campaign_id": "c1", "episodes": [ep]}, brand, tmp_path / "out", mode="draft")
     assert len(retried) == 1 and retried[0]["status"] == "draft"
+
+    for pl, response in [("threads", TimeoutError()), ("facebook", MagicMock(json=lambda: [{}]))]:
+        ad.integrations[pl] = "id"
+        args.update(platform=pl, caption=cap[pl])
+        sess.post.side_effect = [up_resp, response]
+        assert ad.publish_item(**args)["status"] == "unknown"
+        with pytest.raises(PolicyViolation):
+            ad.publish_item(**args, force=True)
+        assert not db.list_retryable_publications()
+    (media_dir / "video.mp4").write_bytes(b"replaced")
+    with pytest.raises(PolicyViolation, match="stale"):
+        ad.publish_item(**args)

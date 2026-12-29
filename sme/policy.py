@@ -44,10 +44,10 @@ def check_publish_ready(qa_report: dict, require_narration_verified: bool = True
     """Fail closed unless QA passed. Called by every network adapter before any request."""
     if not qa_report:
         raise PolicyViolation("no QA report: refusing to publish")
-    if not qa_report.get("passed"):
+    if qa_report.get("passed") is not True:
         failed = [c["name"] for c in qa_report.get("checks", []) if c.get("status") == "fail"]
         raise PolicyViolation(f"QA failed ({', '.join(failed) or 'unknown'}): refusing to publish")
-    if require_narration_verified and not qa_report.get("narration_verified"):
+    if require_narration_verified and qa_report.get("narration_verified") is not True:
         raise PolicyViolation("narration not back-transcribed/verified (silent or unchecked TTS): refusing to publish")
 
 

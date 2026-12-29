@@ -37,14 +37,18 @@ def build_schedule_plan(
     for idx, ep in enumerate(campaign.get("episodes") or []):
         dt_local = datetime(base_d.year, base_d.month, base_d.day, hh, mm, tzinfo=tz) + timedelta(days=idx)
         dt_utc = dt_local.astimezone(timezone.utc).replace(microsecond=0).isoformat().replace("+00:00", "Z")
-        caps = generate_captions(ep, cid, brand, plats)
+        targets = list(dict.fromkeys(plats))
+        if ep.get("format") == "carousel":
+            targets = [p for p in targets if p != "youtube" and
+                       (p != "x" or len(ep.get("slides", [])) <= 4)]
+        caps = generate_captions(ep, cid, brand, targets)
         plan.append({
             "episode_id": ep["id"],
             "format": ep.get("format", "short_video"),
             "template": ep.get("template", ""),
             "scheduled_local": dt_local.isoformat(),
             "scheduled_utc": dt_utc,
-            "platforms": plats,
+            "platforms": targets,
             "captions": caps,
         })
     return plan
@@ -80,7 +84,7 @@ def reconcile_failed(adapter: PublishAdapter, campaign: dict, brand: dict, out_r
     results: list[dict] = []
     for row in due:
         eid = row["episode_id"]
-        if eid not in ep_map:
+        if eid not in ep_map or (mode and mode != row["mode"]):
             continue
         ep = ep_map[eid]
         plat = row["platform"]
@@ -96,8 +100,8 @@ def reconcile_failed(adapter: PublishAdapter, campaign: dict, brand: dict, out_r
             platform=plat,
             caption=cap,
             scheduled_utc=row["scheduled_at"],
-            mode=mode or row["mode"],
-            force=True,
+            mode=row["mode"],
+            force=False,
         )
         results.append(res)
     return results

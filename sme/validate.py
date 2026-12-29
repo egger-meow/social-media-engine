@@ -94,7 +94,10 @@ def _lint_claims(ep: dict, eid: str, errors: list[str], warnings: list[str]) -> 
     approved = set(ep.get("owner_approved_claims") or [])
     sources = [s for s in (ep.get("sources") or []) if isinstance(s, str) and s.startswith(("http://", "https://"))]
     all_text = "\n".join(strip_markup(t) for t in collect_visible_texts(ep))
-    for extra_key in ("caption_summary", "caption_notes"):
+    for voice in (ep.get("voice") or {}).values():
+        if isinstance(voice, dict):
+            all_text += "\n" + str(voice.get("say", ""))
+    for extra_key in ("caption_summary", "caption_notes", "yt_title"):
         extra_val = ep.get(extra_key) or ""
         if extra_val:
             all_text += "\n" + str(extra_val)
@@ -241,6 +244,8 @@ def validate_campaign(campaign: dict, brand_override: str | None = None) -> dict
     errors: list[str] = []
     warnings: list[str] = []
     cid = str(campaign.get("campaign_id", "")).strip()
+    if not isinstance(campaign.get("campaign_id"), str) or not re.fullmatch(r"[a-zA-Z0-9_-]{1,100}", campaign["campaign_id"]):
+        errors.append("invalid campaign_id")
     if not cid:
         errors.append("missing top-level campaign_id")
     brand_id = brand_override or str(campaign.get("brand", "paperbond")).strip()
@@ -253,6 +258,8 @@ def validate_campaign(campaign: dict, brand_override: str | None = None) -> dict
     summaries: list[dict] = []
     for ep in episodes:
         eid = str(ep.get("id", "")).strip()
+        if not isinstance(ep.get("id"), str) or not re.fullmatch(r"[a-zA-Z0-9_-]{1,100}", ep["id"]):
+            errors.append("invalid episode id")
         if not eid:
             errors.append("episode missing id")
             continue

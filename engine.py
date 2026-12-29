@@ -10,6 +10,7 @@ from pathlib import Path
 from sme import config, db
 from sme.analytics.engine import build_grokbot_brief, import_metrics, sync_postiz_metrics
 from sme.policy import PolicyViolation, check_adapter
+from sme.evidence import verify
 from sme.publish.base import build_schedule_plan, reconcile_failed
 from sme.publish.export import ExportAdapter
 from sme.publish.postiz import PostizAdapter
@@ -70,6 +71,10 @@ def cmd_render(args) -> int:
 
 def cmd_qa(args) -> int:
     camp = _load_json(args.campaign)
+    validation = validate_campaign(camp, brand_override=args.brand)
+    if not validation["passed"]:
+        _emit(validation, args.json)
+        return 1
     cid = camp["campaign_id"]
     items = []
     all_ok = True
@@ -80,6 +85,7 @@ def cmd_qa(args) -> int:
             all_ok = False
             continue
         qa = json.loads(qp.read_text("utf-8"))
+        verify(cid, ep, qp.parent, qa)
         all_ok = all_ok and bool(qa.get("passed"))
         items.append({
             "episode_id": ep["id"],
@@ -93,6 +99,45 @@ def cmd_qa(args) -> int:
         })
     _emit({"passed": all_ok, "campaign_id": cid, "episodes": items}, args.json)
     return 0 if all_ok else 1
+
+
+def cmd_pick(args):
+    from sme.studio import variant
+    camp = _load_json(args.campaign)
+    for idx, ep in enumerate(camp["episodes"]):
+        if ep["id"] != args.episode:
+            continue
+        options = camp.get("openings", {}).get(args.episode, [])
+        selected = [h for h in options if h.get("id") == args.hook]
+        if len(selected) != 1:
+            break
+        candidate = variant(ep, selected[0])
+        old = dict(ep["hook"])
+        voice = (ep.get("voice") or {}).get("hook")
+        if isinstance(voice, dict):
+            old["say"] = voice.get("say", "")
+        options[options.index(selected[0])] = old
+        camp["episodes"][idx] = candidate
+        result = validate_campaign(camp)
+        if not result["passed"]:
+            _emit(result, args.json)
+            return 1
+        with open(args.output, "x", encoding="utf-8") as dest:
+            json.dump(camp, dest, ensure_ascii=False, indent=2)
+        _emit({"saved": args.output, "render_required": args.episode}, args.json)
+        return 0
+    raise PolicyViolation("unknown episode or ambiguous hook id")
+
+
+def cmd_studio(args):
+    from sme.studio import build
+    camp = _load_json(args.campaign)
+    val = validate_campaign(camp)
+    if not val["passed"]:
+        _emit(val, args.json)
+        return 1
+    _emit(build(camp, args.start_date), args.json)
+    return 0
 
 
 def cmd_plan(args) -> int:
@@ -129,6 +174,10 @@ def _make_adapter(name: str, cfg: dict):
 def cmd_publish(args) -> int:
     cfg = config.settings()
     camp = _load_json(args.campaign)
+    validation = validate_campaign(camp, brand_override=args.brand)
+    if not validation["passed"]:
+        _emit(validation, args.json)
+        return 1
     b_id = args.brand or camp.get("brand", "paperbond")
     brand = config.load_brand(b_id)
     adapter_name = args.adapter or (cfg.get("publishing") or {}).get("adapter", "export")
@@ -136,10 +185,25 @@ def cmd_publish(args) -> int:
     check_adapter(adapter_name, plats)
     adapter = _make_adapter(adapter_name, cfg)
     mode = args.mode or (cfg.get("publishing") or {}).get("default_mode", "draft")
-    plan = build_schedule_plan(camp, brand, start_date=args.start_date, platforms=plats, tz_name=cfg.get("timezone", "Asia/Taipei"))
+    plan = build_schedule_plan(camp, brand, start_date=args.start_date, platforms=plats, tz_name=cfg.get("timezone", "Asia/Taipei"), time_local=args.time or cfg["publishing"].get("default_time_local", "20:30"))
     ep_map = {e["id"]: e for e in camp["episodes"]}
     cid = camp["campaign_id"]
 
+    if adapter_name == "postiz":
+        # Check the entire selection before any network call.
+        from sme.policy import check_publish_ready
+        for slot in plan:
+            ep = ep_map[slot["episode_id"]]
+            directory = config.OUT / cid / ep["id"]
+            path = directory / "qa_report.json"
+            if not path.is_file() or not slot["platforms"]:
+                raise PolicyViolation(f"{ep['id']}: missing render or unsupported targets")
+            report = _load_json(str(path))
+            check_publish_ready(report)
+            verify(cid, ep, directory, report)
+            for platform in slot["platforms"]:
+                if not str(adapter.integrations.get(platform) or "").strip():
+                    raise PolicyViolation(f"missing integration: {platform}")
     results = []
     any_fail = False
     for slot in plan:
@@ -151,6 +215,10 @@ def cmd_publish(args) -> int:
             any_fail = True
             continue
         qa_report = json.loads(qp.read_text("utf-8"))
+        verify(cid, ep, media_dir, qa_report)
+        if not slot["platforms"]:
+            results.append({"episode_id": ep["id"], "status": "unsupported_format"})
+            any_fail = True
         for pl in slot["platforms"]:
             r = adapter.publish_item(
                 campaign_id=cid,
@@ -164,7 +232,7 @@ def cmd_publish(args) -> int:
                 force=args.force,
             )
             results.append(r)
-            if r.get("status") == "failed":
+            if r.get("status") in ("failed", "unknown"):
                 any_fail = True
     _emit({"passed": not any_fail, "adapter": adapter_name, "mode": mode, "results": results}, args.json)
     return 0 if not any_fail else 1
@@ -173,13 +241,17 @@ def cmd_publish(args) -> int:
 def cmd_reconcile(args) -> int:
     cfg = config.settings()
     camp = _load_json(args.campaign)
+    validation = validate_campaign(camp, brand_override=args.brand)
+    if not validation["passed"]:
+        _emit(validation, args.json)
+        return 1
     brand = config.load_brand(args.brand or camp.get("brand", "paperbond"))
     adapter_name = args.adapter or "postiz"
     check_adapter(adapter_name, ["instagram"])
     adapter = _make_adapter(adapter_name, cfg)
     res = reconcile_failed(adapter, camp, brand, config.OUT, mode=args.mode or "draft")
     _emit({"adapter": adapter_name, "retried": len(res), "results": res}, args.json)
-    return 0
+    return int(any(r["status"] in ("failed", "unknown") for r in res))
 
 
 def cmd_brief(args) -> int:
@@ -283,6 +355,7 @@ def build_parser() -> argparse.ArgumentParser:
     sp.set_defaults(func=cmd_render)
 
     sp = sub.add_parser("qa", help="Summarize QA reports for a rendered campaign")
+    sp.add_argument("--brand")
     sp.add_argument("campaign")
     add_common(sp)
     sp.set_defaults(func=cmd_qa)
@@ -297,6 +370,20 @@ def build_parser() -> argparse.ArgumentParser:
     add_common(sp)
     sp.set_defaults(func=cmd_plan)
 
+    sp = sub.add_parser("pick", help="Promote a hook and its narration into a new campaign file")
+    sp.add_argument("campaign")
+    sp.add_argument("episode")
+    sp.add_argument("hook")
+    sp.add_argument("output")
+    add_common(sp)
+    sp.set_defaults(func=cmd_pick)
+
+    sp = sub.add_parser("studio", help="Offline hook previews and editorial review")
+    sp.add_argument("campaign")
+    sp.add_argument("--start-date")
+    add_common(sp)
+    sp.set_defaults(func=cmd_studio)
+
     sp = sub.add_parser("publish", help="Export bundles or publish via approved official adapter (postiz)")
     sp.add_argument("campaign")
     sp.add_argument("--brand")
@@ -306,6 +393,7 @@ def build_parser() -> argparse.ArgumentParser:
     sp.add_argument("--platforms")
     sp.add_argument("--force", action="store_true")
     add_common(sp)
+    sp.add_argument("--time")
     sp.set_defaults(func=cmd_publish)
 
     sp = sub.add_parser("reconcile", help="Retry due failed publications")

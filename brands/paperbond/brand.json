@@ -6,7 +6,7 @@
   "handle_hint": "@paperbond",
   "verified_at": "2026-12-28",
   "verified_source": "Live site HTML meta + production CSS tokens (assets/index-*.css)",
-  "tagline_zh": "每週一份，只屬於你孩子的英文教材。",
+  "tagline_zh": "從孩子的興趣出發，練習英文閱讀。",
   "promise_zh": "孩子願意讀，英文能力真的練得到",
   "audience": {
     "primary": "台灣國小高年級到國中生的家長（重視段考、會考、閱讀習慣）",
@@ -66,7 +66,7 @@
     ]
   },
   "cta": {
-    "primary_zh": "免費看第一週教材",
+    "primary_zh": "認識紙屬英文",
     "secondary_zh": "收藏起來，考前再練一次",
     "comment_prompt_zh": "留言你的答案，看看你跟孩子誰對",
     "link_utm_base": "https://paperbond.jjmowlab.com/"

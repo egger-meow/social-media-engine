@@ -26,11 +26,19 @@ def capture_demo(url: str, out_mp4: Path, duration_s: float = 6.0, fps: int = 30
     with sync_playwright() as p:
         browser = p.chromium.launch()
         ctx = browser.new_context(
+            service_workers="block",
             viewport={"width": 390, "height": 844},
             device_scale_factor=2,
             record_video_dir=str(raw_dir),
             record_video_size={"width": 780, "height": 1688},
         )
+        def allow_product(route):
+            url = urlparse(route.request.url)
+            if url.scheme in ("https", "http") and url.hostname in ALLOWED_DEMO_HOSTS:
+                route.continue_()
+            else:
+                route.abort()
+        ctx.route("**/*", allow_product)
         page = ctx.new_page()
         page.goto(url, wait_until="networkidle", timeout=30000)
         page.wait_for_timeout(800)
@@ -40,8 +48,9 @@ def capture_demo(url: str, out_mp4: Path, duration_s: float = 6.0, fps: int = 30
             y = int(scroll_h * min(1.0, (i / max(1, steps - 1)) * 0.72))
             page.evaluate(f"window.scrollTo({{top: {y}, behavior: 'smooth'}})")
             page.wait_for_timeout(int(duration_s * 1000 / steps))
-        video_path = page.video.path() if page.video else None
+        video = page.video
         ctx.close()
+        video_path = video.path() if video else None
         browser.close()
 
     if not video_path or not Path(video_path).exists():

@@ -18,7 +18,7 @@ class Scene:
     bg: str = "paper"  # paper | dark
     min_dur: float = 2.0
     narration: str = ""  # what TTS says (may use phonetic spellings)
-    subtitle: str = ""  # what viewers read (canonical text, also used for ASR comparison)
+    subtitle: str = ""  # what viewers read
     setup: Callable | None = None  # setup(stage, scene) -> pre-render layers into scene.cache
     draw: Callable | None = None  # draw(frame, t, dur, stage, scene)
     sfx: list = field(default_factory=list)  # [(local_time, "tick"|"chime"|"whoosh"|"pop")]

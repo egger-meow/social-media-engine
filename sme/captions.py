@@ -40,7 +40,7 @@ def generate_captions(ep: dict, campaign_id: str, brand: dict, platforms: list[s
     eid = ep["id"]
     summary = ep.get("caption_summary") or brand.get("tagline_zh", "")
     prompt = (ep.get("cta") or {}).get("comment_prompt") or brand.get("cta", {}).get("comment_prompt_zh", "留言聊聊你的想法")
-    primary_cta = (ep.get("cta") or {}).get("button") or brand.get("cta", {}).get("primary_zh", "免費看第一週教材")
+    primary_cta = (ep.get("cta") or {}).get("button") or brand.get("cta", {}).get("primary_zh", "認識紙屬英文")
 
     out: dict[str, dict] = {}
     for p in platforms:
@@ -51,7 +51,7 @@ def generate_captions(ep: dict, campaign_id: str, brand: dict, platforms: list[s
                 f"{hook_line}\n\n"
                 f"{summary}\n\n"
                 f"{prompt}\n"
-                f"想認識個人化英文教材？點主頁連結免費看第一週教材（{brand.get('name_zh', '紙屬英文')}）。\n\n"
+                f"想認識個人化英文教材？點主頁連結（{brand.get('name_zh', '紙屬英文')}）。\n\n"
                 f"{tags}"
             )
             out[p] = {"title": "", "text": text, "utm_url": link}

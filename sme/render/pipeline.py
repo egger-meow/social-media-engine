@@ -8,6 +8,8 @@ from pathlib import Path
 from PIL import Image
 
 from .. import config, db
+from ..evidence import seal, verify
+from ..policy import PolicyViolation
 from ..audio.asr import verify_audio
 from ..audio.mix import mix_master
 from ..audio.tts import synthesize
@@ -51,21 +53,28 @@ def render_episode(
     digest = db.content_hash({
         "episode": ep,
         "brand_id": b_id,
-        "tts_provider": cfg["tts"]["provider"],
+        "tts": cfg["tts"], "asr": cfg["asr"], "brand": brand.raw,
         "render": cfg["render"],
-        "audio_target": cfg["audio"]["target_lufs"],
+        "audio": cfg["audio"],
         "subtitles": subtitles,
-        "engine_ver": "0.1.0",
+        "engine_ver": "0.2.0",
     })
 
     existing = db.get_episode(eid)
     qa_path = out_dir / "qa_report.json"
-    if not force and existing and existing["content_hash"] == digest and qa_path.exists():
+    if tpl != "hyperframes" and not force and existing and existing["content_hash"] == digest and qa_path.exists():
         qa = json.loads(qa_path.read_text("utf-8"))
-        if qa.get("passed"):
+        try:
+            verify(campaign_id, ep, out_dir, qa)
+        except PolicyViolation:
+            qa = {}
+        if qa.get("passed") and qa.get("render_key") == digest:
             return {"episode_id": eid, "cached": True, "output_dir": str(out_dir), "qa": qa}
 
     out_dir.mkdir(parents=True, exist_ok=True)
+    qa_path.unlink(missing_ok=True)
+    for old in out_dir.glob("slide_*.png"):
+        old.unlink()
     hook = ep.get("hook") or {}
 
     # ---------------- Carousel path ----------------
@@ -81,7 +90,7 @@ def render_episode(
             "contact_sheet": res["contact_sheet"],
             "checks": [{"name": "fonts", "status": "pass" if res["font_check"]["passed"] else "fail", "detail": res["font_check"]}],
         }
-        qa_path.write_text(json.dumps(qa, ensure_ascii=False, indent=2), "utf-8")
+        seal(campaign_id, ep, out_dir, qa, digest)
         db.upsert_episode(
             episode_id=eid, campaign_id=campaign_id, brand_id=b_id,
             fmt=fmt, template=tpl, hook_id=hook.get("id", ""), hook_type=hook.get("type", ""),
@@ -104,7 +113,7 @@ def render_episode(
         if say.strip():
             tts_meta = synthesize(say, cfg, config.CACHE)
             is_silent = bool(tts_meta["synthetic_silence"])
-            asr = verify_audio(Path(tts_meta["path"]), show or say, cfg, config.CACHE, is_silent)
+            asr = verify_audio(Path(tts_meta["path"]), say, cfg, config.CACHE, is_silent)
             asr_results.append({"scene": "full", "has_speech": True, **asr})
             dur = max(float(ep.get("duration_s", 15.0)), tts_meta["duration"] + 0.6)
             audio_wav = out_dir / "master.wav"
@@ -117,6 +126,7 @@ def render_episode(
         mp4 = render_hyperframes({**ep, "duration_s": dur}, out_dir, cfg, audio_wav=audio_wav)
         render_cover(brand, ep, out_dir / "cover.png", out_dir / "cover_4x5.png")
         qa = run_qa(ep, mp4, out_dir, brand.raw, [], asr_results, cfg)
+        seal(campaign_id, ep, out_dir, qa, digest)
         db.upsert_episode(
             episode_id=eid, campaign_id=campaign_id, brand_id=b_id,
             fmt=fmt, template=tpl, hook_id=hook.get("id", ""), hook_type=hook.get("type", ""),
@@ -152,7 +162,7 @@ def render_episode(
             any_silent = any_silent or bool(tm["synthetic_silence"])
             t_dur = float(tm["duration"])
             scene_tracks.append({"path": tm["path"], "start": cursor + 0.14})
-            asr = verify_audio(Path(tm["path"]), sc.subtitle or sc.narration, cfg, config.CACHE, bool(tm["synthetic_silence"]))
+            asr = verify_audio(Path(tm["path"]), sc.narration, cfg, config.CACHE, bool(tm["synthetic_silence"]))
             asr_results.append({"scene": sc.name, "has_speech": True, **asr})
         else:
             t_dur = 0.0
@@ -247,6 +257,7 @@ def render_episode(
     # 4. Run full automated QA gate
     qa = run_qa(ep, mp4, out_dir, brand.raw, safe_violations, asr_results, cfg, timestamps=sample_timestamps)
 
+    seal(campaign_id, ep, out_dir, qa, digest)
     db.upsert_episode(
         episode_id=eid,
         campaign_id=campaign_id,

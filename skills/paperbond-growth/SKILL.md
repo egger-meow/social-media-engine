@@ -25,3 +25,5 @@ Use this skill whenever generating, validating, rendering, analyzing, or prepari
 - Experiments: `.venv/bin/python engine.py experiment create --id <id> --hypothesis <h> --variable <v> --control <c> --variant <t> --json`
 
 See `docs/GROKBOT_GUIDE.md`, `docs/GROWTH_PLAYBOOK.md`, and `brands/paperbond/hooks.json` for templates and creative hooks.
+
+Before rendering, use `python engine.py studio examples/campaign.json --json` with the current campaign path. Preview alternate hooks using the openings map. Select one with `python engine.py pick INPUT EPISODE HOOK NEW_FILE`. Keep new experiments on unique episode IDs. Re-run studio after render for offline visual review. Never infer live publication from export or the proposed schedule. Stop on unknown or sending and report the episode and platform. Never switch to a browser to recover.

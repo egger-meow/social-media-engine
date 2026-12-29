@@ -413,3 +413,20 @@ def list_learning_notes(brand_id: str, limit: int = 10, db_path: Path | None = N
         d["takeaways"] = json.loads(d.pop("takeaways_json") or "[]")
         out.append(d)
     return out
+
+
+def reserve_post(eid, platform, adapter, mode, scheduled, digest):
+    """Atomically reserve before upload. A crash leaves a visible hold, never a blind retry."""
+    now = now_iso()
+    with connect() as conn:
+        cursor = conn.execute("""
+            INSERT INTO publications
+            (episode_id, platform, adapter, mode, status, scheduled_at, payload_hash, created_at, updated_at)
+            VALUES (?, ?, ?, ?, 'sending', ?, ?, ?, ?)
+            ON CONFLICT(episode_id, platform, adapter) DO UPDATE SET
+                status='sending', updated_at=excluded.updated_at, payload_hash=excluded.payload_hash
+            WHERE publications.status='failed' AND publications.mode=excluded.mode
+              AND publications.payload_hash=excluded.payload_hash
+              AND publications.retries<5 AND publications.next_retry_at<=excluded.updated_at
+        """, (eid, platform, adapter, mode, scheduled, digest, now, now))
+        return cursor.rowcount == 1

@@ -55,3 +55,10 @@ Optional: ensure Node 22+ and `npx hyperframes` are available for HTML/CSS/GSAP 
 python engine.py demo capture https://paperbond.jjmowlab.com/ --out out/demo/pb_home.mp4 --duration 6
 ```
 Never log into private student accounts or record student PII.
+
+## Recovery and migration
+
+- Re-render after upgrading. Old reports lack the campaign, episode and media hashes. The hashes detect changes in a trusted local workspace. Never accept third-party QA files as approvals. Do not run render and publish concurrently on the same folder.
+- Only the Postiz cloud URL is enabled. Keep the API key and publishing configuration on an isolated publisher host. Give the creative worker neither secrets nor logged-in browser profiles. Execute custom projects only in a sandbox without credentials or external network access.
+- Postiz requires verified narration even if a legacy config tries to disable it. A preflight checks all selected episodes before the first upload. Use the same explicit start date and time for plan and publish.
+- An interrupted reservation remains sending. Timeouts or malformed responses after submitting a post leave unknown. Check the Postiz queue and remote account manually before resolving either state. A new submission or --force cannot bypass the hold. Only pre-submit failures with matching payload are retryable. Reconcile defaults to draft. Pass the original --mode schedule or now explicitly if needed. Promote existing drafts in Postiz instead of sending a second post.

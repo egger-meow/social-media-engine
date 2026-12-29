@@ -42,3 +42,20 @@ python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
 ```
 
 See [`AGENTS.md`](AGENTS.md), [`docs/OPERATIONS.md`](docs/OPERATIONS.md), [`docs/GROKBOT_GUIDE.md`](docs/GROKBOT_GUIDE.md), and [`docs/GROWTH_PLAYBOOK.md`](docs/GROWTH_PLAYBOOK.md).
+
+## Offline editorial desk
+
+Run from a source checkout with Python 3.11+, FFmpeg, ffprobe and fonts-noto-cjk.
+
+```sh
+python engine.py studio examples/campaign.json --json
+python engine.py pick examples/campaign.json ep02_mistake_agree agree_b selected.json
+python engine.py render selected.json
+python engine.py studio selected.json --json
+python engine.py qa selected.json
+python engine.py publish selected.json --adapter export
+```
+
+Open the reported index.html locally. Studio previews the first scene at 1.5 seconds without calling TTS, encoding video or contacting social services. Put alternative openings in the campaign's top-level openings map keyed by episode ID. Include a unique id, type, text, hypothesis and optionally say. Pick creates a new file and updates narration. Use it before scheduling. Keep IDs unique across batches because SQLite tracks one publication per episode ID, platform and adapter. For a separate experiment allocate a new episode ID.
+
+The example has five shorts and two five-slide carousels. The plan excludes YouTube carousels and X sets over four images. Check actual platform/account capabilities separately. Treat the plan as a proposal. Review the copy, contact sheets and video before any live run. The silent provider produces effects-only previews and cannot pass the Postiz narration check.

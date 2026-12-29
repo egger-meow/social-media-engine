@@ -35,7 +35,14 @@ class ExportAdapter(PublishAdapter):
         cap_dir = exp_dir / "captions"
         cap_dir.mkdir(parents=True, exist_ok=True)
 
-        # Copy primary assets once
+        # Regenerate changed bundles without retaining obsolete slides or captions.
+        manifest_path = exp_dir / "manifest.json"
+        revision = qa_report.get("evidence", {})
+        if manifest_path.exists() and json.loads(manifest_path.read_text()).get("revision") != revision:
+            for old in [*exp_dir.glob("slide_*.png"), *cap_dir.glob("*.txt"),
+                        exp_dir / "video.mp4", exp_dir / "cover.png", exp_dir / "cover_4x5.png", manifest_path]:
+                old.unlink(missing_ok=True)
+
         copied: list[str] = []
         if ep.get("format") == "carousel":
             for sl in sorted(media_dir.glob("slide_*.png")):
@@ -58,6 +65,7 @@ class ExportAdapter(PublishAdapter):
 
         manifest_path = exp_dir / "manifest.json"
         manifest = json.loads(manifest_path.read_text("utf-8")) if manifest_path.exists() else {"episode_id": eid, "campaign_id": campaign_id, "platforms": {}}
+        manifest["revision"] = revision
         manifest["assets"] = copied
         manifest["narration_verified"] = bool(qa_report.get("narration_verified"))
         manifest["platforms"][platform] = {
