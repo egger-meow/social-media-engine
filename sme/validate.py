@@ -41,7 +41,7 @@ def collect_visible_texts(ep: dict) -> list[str]:
             for x in val:
                 add(x)
 
-    for k in ("title", "topic"):
+    for k in ("title", "topic", "sentence", "hint", "closing"):
         add(ep.get(k))
     hook = ep.get("hook") or {}
     for k in ("text", "kicker", "tease", "cover_title", "cover_subtitle"):
@@ -83,7 +83,7 @@ def collect_visible_texts(ep: dict) -> list[str]:
         for k in ("kicker", "title", "body", "example", "badge"):
             add(sl.get(k))
     cta = ep.get("cta") or {}
-    for k in ("comment_prompt", "button", "tagline"):
+    for k in ("comment_prompt", "button", "tagline", "say"):
         add(cta.get(k))
     for _, v in (ep.get("voice") or {}).items():
         add(v)
@@ -97,11 +97,20 @@ def _lint_claims(ep: dict, eid: str, errors: list[str], warnings: list[str]) -> 
     for voice in (ep.get("voice") or {}).values():
         if isinstance(voice, dict):
             all_text += "\n" + str(voice.get("say", ""))
-    for extra_key in ("caption_summary", "caption_notes", "yt_title"):
+    for extra_key in ("caption_summary", "caption_notes", "yt_title", "hashtags"):
         extra_val = ep.get(extra_key) or ""
         if extra_val:
             all_text += "\n" + str(extra_val)
 
+    claims = ep.get("claim_ids", [])
+    if not isinstance(claims, list) or not all(isinstance(c, str) for c in claims):
+        errors.append(f"[{eid}] claim_ids must be a list of strings")
+        claims = []
+    if re.search(r"reviewer|AI\s*(?:作答|錯題|批改|講評|分析|檢討)|人工智慧.{0,4}分析", all_text, re.I):
+        if "reviewer" not in claims:
+            errors.append(f"[{eid}] AI review copy requires claim_ids including reviewer")
+    if "reviewer" in claims:
+        warnings.append(f"[{eid}] Reviewer public demo, production status unverified, internal preview")
     for m in _FORBIDDEN_GUARANTEE.finditer(all_text):
         errors.append(f"[{eid}] forbidden claim/fearmongering phrase: '{m.group(0)}'")
 
@@ -236,8 +245,12 @@ def _validate_template(ep: dict, eid: str, errors: list[str], warnings: list[str
         if not pdir.is_dir() or not (pdir / "index.html").exists():
             errors.append(f"[{eid}] hyperframes project_dir missing index.html: {pdir}")
         dur = ep.get("duration_s", 15)
-        if not (5 <= float(dur) <= 90):
-            errors.append(f"[{eid}] hyperframes duration_s must be 5-90, got {dur}")
+        if not (8 <= float(dur) <= 90):
+            errors.append(f"[{eid}] hyperframes duration_s must be 8-90, got {dur}")
+        if pdir.name == "paperbond-kinetic":
+            for field in ("sentence", "hint", "closing"):
+                if not isinstance(ep.get(field), str) or not ep[field].strip():
+                    errors.append(f"[{eid}] missing {field}")
 
 
 def validate_campaign(campaign: dict, brand_override: str | None = None) -> dict:

@@ -4,14 +4,16 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "paperbond-social-media-engine"
-version = "0.3.0"
+version = "0.4.0"
 description = "Agent-native organic marketing engine for PaperBond (紙屬英文)"
 requires-python = ">=3.11"
 dependencies = [
   "numpy>=1.26",
+  "opencc-python-reimplemented==0.1.7",
   "pillow>=10.3",
   "fonttools>=4.50",
   "requests>=2.31",
+  "tzdata; sys_platform == 'win32'",
 ]
 
 [project.optional-dependencies]

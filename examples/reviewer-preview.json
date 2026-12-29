@@ -1,0 +1,20 @@
+{
+  "campaign_id": "pb_review_notes",
+  "platforms": ["instagram", "facebook", "threads"],
+  "episodes": [{
+    "id": "review_return_to_text",
+    "format": "carousel",
+    "template": "carousel_cards",
+    "claim_ids": ["reviewer"],
+    "hook": {"id": "quote_prompt", "type": "parent_question", "text": "孩子選錯了，下一句怎麼問？", "hypothesis": "用一個可以當場問孩子的問題，讓家長看見回到原文的價值。"},
+    "caption_summary": "主課線上交卷後，若有 AI 作答分析，可以先看它引用的原文，再聽孩子說說選答案的理由。每次至多分析三道有足夠線索的客觀錯題，不影響分數。",
+    "cta": {"comment_prompt": "下次陪讀，試著問孩子：「哪一句讓你這樣想？」"},
+    "slides": [
+      {"kicker": "陪讀筆記　／　教學示例", "title": "孩子選錯了，\n下一句怎麼問？", "body": "先聽孩子說說，哪一句讓他這樣想。"},
+      {"kicker": "一則練習用的公告", "title": "週六能在櫃檯借書嗎？", "body": "The library is open on Saturday, but the lending desk is closed.", "example": "圖書館週六開館，但借書櫃檯休息。"},
+      {"kicker": "給孩子的提示", "title": "先圈出 ==but==", "body": "前半句說圖書館開門。後半句說借書櫃檯休息。", "example": "答案是不能。問題問的是櫃檯，線索在後半句。"},
+      {"kicker": "給家長的提問", "title": "哪個地方開著？\n哪個地方沒開？", "body": "若孩子只注意到 open，可以請他找出 closed 前面的主詞。", "example": "讓孩子自己指出線索，也聽聽他原本的想法。"},
+      {"kicker": "紙屬英文　／　功能說明", "title": "從這一題，\n走到下一次練習", "body": "主課線上交卷後，若有 AI 作答分析，可依原文或題幹看提示。完成的分析也能供下一份教材安排複習時參考。", "example": "每次至多三道客觀錯題，不改分。以上為教學示例。"}
+    ]
+  }]
+}

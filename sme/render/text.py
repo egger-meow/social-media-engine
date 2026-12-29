@@ -34,12 +34,16 @@ class Brand:
         self.safe = self.raw["safe_zone"]
 
     def font(self, kind: str, size: int) -> ImageFont.FreeTypeFont:
-        return _font(self.files[kind], self.idx["serif" if kind.startswith("serif") else "sans"], int(size))
+        return _font(self.files[kind], self.idx["serif" if kind.startswith("serif") else "sans"],
+                     int(size), 700 if kind.endswith("bold") else 400)
 
 
 @lru_cache(maxsize=256)
-def _font(path: str, index: int, size: int) -> ImageFont.FreeTypeFont:
-    return ImageFont.truetype(path, size, index=index, layout_engine=ImageFont.Layout.BASIC)
+def _font(path: str, index: int, size: int, weight: int) -> ImageFont.FreeTypeFont:
+    font = ImageFont.truetype(path, size, index=index, layout_engine=ImageFont.Layout.BASIC)
+    if path.endswith("TC-VF.ttf"):
+        font.set_variation_by_axes([weight])
+    return font
 
 
 @dataclass

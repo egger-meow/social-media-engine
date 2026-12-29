@@ -378,44 +378,36 @@ def _build_sprint_scenes(st: Stage, ep: dict, brand_raw: dict) -> list[Scene]:
 
 
 # ------------------------------------------------------------------ 5. product_showcase
-def _extract_demo_frames(mp4_path: Path, max_frames: int = 120, target_w: int = 760) -> list[Image.Image]:
-    if not mp4_path.exists():
-        return []
-    import json
-    probe = subprocess.run(
-        ["ffprobe", "-v", "quiet", "-print_format", "json", "-show_streams", str(mp4_path)],
-        capture_output=True, text=True, check=False,
-    )
-    if probe.returncode != 0:
-        return []
-    streams = json.loads(probe.stdout).get("streams", [])
-    vs = next((s for s in streams if s.get("codec_type") == "video"), None)
-    if not vs:
-        return []
-    sw, sh = int(vs["width"]), int(vs["height"])
-    th = int(round(sh * target_w / max(sw, 1)))
-    tmp_dir = mp4_path.parent / ".demo_frames"
-    tmp_dir.mkdir(exist_ok=True)
-    subprocess.run(
-        ["ffmpeg", "-y", "-hide_banner", "-loglevel", "error", "-i", str(mp4_path),
-         "-vf", f"scale={target_w}:{th},fps=15", "-frames:v", str(max_frames), str(tmp_dir / "f_%04d.png")],
-        check=False,
-    )
-    frames = [Image.open(p).convert("RGBA") for p in sorted(tmp_dir.glob("f_*.png"))]
-    return frames
+def _extract_demo_frames(mp4_path: Path, max_frames=120) -> list[Image.Image]:
+    # Decode this clip alone, bounded in both dimensions. Never share stale frame directories.
+    import tempfile
+    with tempfile.TemporaryDirectory() as tmp:
+        subprocess.run([
+            "ffmpeg", "-y", "-hide_banner", "-loglevel", "error", "-protocol_whitelist", "file",
+            "-i", str(mp4_path.resolve()), "-vf", "scale=390:844:force_original_aspect_ratio=decrease,fps=15",
+            "-frames:v", str(max_frames), str(Path(tmp) / "f_%04d.png"),
+        ], check=True, timeout=90)
+        frames = [Image.open(p).convert("RGBA") for p in sorted(Path(tmp).glob("f_*.png"))]
+        if not frames:
+            raise ValueError("empty product demo")
+        return frames
 
 
 def _build_showcase_scenes(st: Stage, ep: dict, brand_raw: dict) -> list[Scene]:
     steps = ep["steps"]
     s_say, s_show = voice(ep, "showcase", "只要三步，就能為孩子準備一份對齊段考、又貼近興趣的英文教材。")
     demo_video = Path(ep["demo_video"]) if ep.get("demo_video") else None
-    demo_frames = _extract_demo_frames(demo_video) if demo_video and demo_video.exists() else []
+    demo_frames = _extract_demo_frames(demo_video) if demo_video else []
 
     def setup_showcase(st, sc):
         b = st.b
         sc.cache["header"] = render_text(b, "紙屬英文怎麼運作？", "serif_bold", 54, st.cw, color="ink", align="center")
         sc.cache["demo_frames"] = demo_frames
         if demo_frames:
+            sc.cache["notes"] = [
+                (render_text(b, f"0{i}   " + step["title"], "serif_bold", 38, 350, color="action"),
+                 render_text(b, step["body"], "sans_regular", 31, 320, color="text"))
+                for i, step in enumerate(steps, 1)]
             return
         inner = st.cw - 140
         built = []
@@ -446,10 +438,19 @@ def _build_showcase_scenes(st: Stage, ep: dict, brand_raw: dict) -> list[Scene]:
             y = st.content_top + 16
             rise(st, frame, hdr, st.x0, y, t, 0.0, dy=24, tag="show:header")
             y += hdr.height + 28
-            df = frames[min(len(frames) - 1, int(t * 15))]
+            df = frames[min(len(frames) - 1, int(t / dur * len(frames)))]
             bezel = rounded_card(df.width + 20, df.height + 20, b.c["coast"], radius=34, shadow=True)
             bezel.alpha_composite(df, (CARD_PAD + 10, CARD_PAD + 10))
-            st.place_card(frame, bezel, (st.x0 + (st.cw - (df.width + 20)) / 2, y), opacity=1.0, tag="show:demo")
+            st.place_card(frame, bezel, (st.x0, y), tag="show:demo")
+            notes = sc.cache["notes"]
+            for i, (title, text) in enumerate(notes):
+                x = st.x0 + 440
+                offset = y + 30 + i * (810 // len(notes))
+                if title.image.height + text.image.height + 24 > 810 // len(notes):
+                    raise ValueError("shorten product demo notes")
+                for j, layer in enumerate([title.image, text.image]):
+                    rise(st, frame, layer, x, offset, t, .15 + i*.45, tag=f"note:{i}:{j}")
+                    offset += layer.height + 16
             return
 
         built = sc.cache["steps"]

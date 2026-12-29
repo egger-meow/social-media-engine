@@ -4,6 +4,8 @@ __pycache__/
 *.py[cod]
 .pytest_cache/
 .cache/
+.hyperframes/
+node_modules/
 
 # Generated artifacts & local DB state
 out/

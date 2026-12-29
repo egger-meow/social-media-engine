@@ -20,9 +20,13 @@ with tempfile.TemporaryDirectory() as scratch:
            "SME_CONFIG": str(cfg), "SME_OUT": str(stage / "out"), "SME_CACHE": str(stage / "cache"),
            "SME_DB": str(stage / "engine.sqlite3"), "PYTHONUTF8": "1", "PYTHONPATH": site.getusersitepackages()}
 
+    if os.name == "nt":
+        env["SystemRoot"] = os.environ["SystemRoot"]
+        env["TEMP"] = env["TMP"] = str(stage)
+
     def run(*args):
         proc = subprocess.run([sys.executable, "engine.py", *args, "--json"], cwd=root,
-                              env=env, capture_output=True, text=True, timeout=3600)
+                              env=env, capture_output=True, encoding="utf-8", timeout=3600)
         if proc.returncode:
             raise SystemExit(proc.stdout[-1500:] or proc.stderr[-1500:])
         return json.loads(proc.stdout)

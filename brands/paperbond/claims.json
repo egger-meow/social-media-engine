@@ -1,6 +1,28 @@
 {
   "verified_at": "2026-12-28",
-  "source": "https://paperbond.jjmowlab.com/ (meta description, landing copy, footer)",
+  "source": "https://paperbond.jjmowlab.com/ and reviewed product code. Check implementation_evidence separately for availability.",
+  "implementation_evidence": {
+    "repo": "eng-tutor-saas",
+    "watch": ["supabase/migrations/*review*.sql"],
+    "commit": "c21cb933839fdce7216e83f17dc4a164e688a667",
+    "files": [
+      "packages/worker/src/reviewer",
+      "apps/web/src/components/materials/renderer/SubmissionReview.tsx",
+      "apps/web/src/components/materials/renderer/QuestionExplanationCard.tsx",
+      "supabase/functions/submission-reviewer",
+      "supabase/migrations/20270101021000_production_reviewer.sql",
+      "apps/web/src/routes/LandingPage.tsx",
+      "docs/reviewer.md"
+    ],
+    "reviewer": {
+      "availability": "public_demo_runtime_unverified",
+      "public_demo": "https://paperbond.jjmowlab.com/#reviewer",
+      "demo_checked_at": "2026-12-29",
+      "references": ["399342a", "2b0d43f", "cdfe83b", "01b8442"],
+      "scope": "啟用後，主課線上交卷可比對選答與正解，每次至多挑三道有足夠依據的客觀錯題，引用原文或題幹，提供孩子提示與家長追問方向。分析不改分。",
+      "limits": "不分析紙上手寫答案、公開試讀、未答或開放題。教材解析與 AI 分析分開。下一份可參考學習紀錄，不能承諾特定出題或即時回覆。"
+    }
+  },
   "note": "Only these claims may be stated about the product. Re-verify monthly or before any campaign that leans on a claim. Claims marked volatile MUST be rechecked on the live site the same week.",
   "claims": [
     {"id": "personalized", "text": "給國小高年級到國中生的個人化英文教材", "volatile": false},

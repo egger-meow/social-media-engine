@@ -1,9 +1,11 @@
 """Offline diagnostics for operators and token-limited workers."""
 import importlib.util
+import json
 import os
 import shutil
 import sqlite3
 from pathlib import Path
+from tempfile import TemporaryDirectory
 
 from . import config, db
 from .qa.fonts import check_glyphs
@@ -41,7 +43,10 @@ def doctor():
     if not cfg["asr"].get("enabled") or not importlib.util.find_spec("faster_whisper"):
         voice.append("asr_unavailable")
     postiz = pub["postiz"]
-    key = os.getenv(postiz.get("api_key_env", "POSTIZ_API_KEY"), "").strip()
+    from .publish.postiz import api_key
+    env_name = postiz.get("api_key_env", "POSTIZ_API_KEY")
+    key = api_key(env_name) if role == "publisher" else (
+        os.getenv(env_name) or os.getenv("POSTIZ_API_KEY") or os.getenv("POSTIZ_API_KEY_FILE"))
     if role == "creative" and key:
         issues.append("remove_publisher_credentials_from_creative_worker")
     network = []
@@ -59,6 +64,40 @@ def doctor():
     return {"role": role, "local_issues": issues, "voice_issues": voice, "publisher_issues": network,
             "mapped": targets, "free_mb": shutil.disk_usage(config.DB_PATH.parent if
             config.DB_PATH.parent.exists() else Path.cwd()).free // 1048576, "network_checked": False}
+
+
+def handoff(campaign, destination):
+    """Stage only verified files. The operator controls subsequent approval and transfer."""
+    from .evidence import verify, media_files
+    from .policy import PolicyViolation, check_release
+    from .validate import validate_campaign
+
+    if not validate_campaign(campaign)["passed"]:
+        raise PolicyViolation("invalid campaign, run validate first")
+    if destination.exists():
+        raise FileExistsError(destination)
+    cid = campaign["campaign_id"]
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    with TemporaryDirectory(dir=destination.parent) as tmp:
+        stage = Path(tmp) / "bundle"
+        for ep in campaign["episodes"]:
+            relative = Path(cid) / ep["id"]
+            source = config.OUT / relative
+            report = source / "qa_report.json"
+            if report.is_symlink() or source.resolve() != config.OUT.resolve() / relative:
+                raise PolicyViolation("unexpected handoff path")
+            qa = json.loads(report.read_text("utf-8"))
+            check_release(ep, qa)
+            verify(cid, ep, source, qa)
+            target = stage / "out" / relative
+            target.mkdir(parents=True)
+            for media in media_files(ep, source):
+                shutil.copyfile(media, target / media.name)
+            verify(cid, ep, target, qa)
+            (target / report.name).write_text(json.dumps(qa, ensure_ascii=False), "utf-8")
+        (stage / "campaign.json").write_text(json.dumps(campaign, ensure_ascii=False, indent=2), "utf-8")
+        stage.rename(destination)
+    return {"staged": len(campaign["episodes"]), "destination": str(destination), "approved": False}
 
 
 def queue():

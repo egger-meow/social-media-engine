@@ -101,7 +101,7 @@ def mix_master(
     for tr in scene_tracks:
         p = Path(tr["path"])
         if not p.exists():
-            continue
+            raise ValueError("missing narration track")
         start_i = int(round(float(tr["start"]) * SR))
         mono = _fade_edges(_read_wav_mono(p))
         end_i = min(total_n, start_i + len(mono))

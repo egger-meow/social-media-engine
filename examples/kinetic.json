@@ -1,0 +1,29 @@
+{
+  "campaign_id": "pb_kinetic",
+  "platforms": ["youtube", "instagram"],
+  "episodes": [{
+    "id": "reading_pass",
+    "template": "hyperframes",
+    "project_dir": "templates/hyperframes/paperbond-kinetic",
+    "duration_s": 8,
+    "sentence": "Leo passed the ball to Mia.",
+    "hint": "答案是 Mia。線索在 to 後面。",
+    "closing": "回到原文，圈出線索。",
+    "hook": {"id":"pass_question","type":"question","text":"這一球傳給了誰？","hypothesis":"先讓孩子找傳球的對象，再揭曉介系詞提示。"},
+    "voice": {"full": {"say":"這一球傳給了誰？請先讀完這個句子，再回答問題。", "show":"這一球傳給了誰？請先讀完這個句子，再回答問題。"}},
+    "caption_summary": "Leo passed the ball to Mia. 里歐把球傳給米雅。to 後面的 Mia 是傳球的對象。",
+    "cta": {"comment_prompt": "換成 Mia passed the ball to Leo. 這次這一球傳給了誰？"}
+  }, {
+    "id": "reading_pass_cue",
+    "template": "hyperframes",
+    "project_dir": "templates/hyperframes/paperbond-kinetic",
+    "duration_s": 8,
+    "sentence": "Leo passed the ball to Mia.",
+    "hint": "答案是 Mia。線索在 to 後面。",
+    "closing": "回到原文，圈出線索。",
+    "hook": {"id":"pass_cue","type":"cue","text":"圈出傳球的對象","hypothesis":"比較指令式標題和問句式標題，保留相同的旁白與例句。"},
+    "voice": {"full": {"say":"這一球傳給了誰？請先讀完這個句子，再回答問題。", "show":"這一球傳給了誰？請先讀完這個句子，再回答問題。"}},
+    "caption_summary": "Leo passed the ball to Mia. 里歐把球傳給米雅。to 後面的 Mia 是傳球的對象。",
+    "cta": {"comment_prompt": "換成 Mia passed the ball to Leo. 這次這一球傳給了誰？"}
+  }]
+}

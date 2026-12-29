@@ -38,7 +38,7 @@ class ExportAdapter(PublishAdapter):
         # Regenerate changed bundles without retaining obsolete slides or captions.
         manifest_path = exp_dir / "manifest.json"
         revision = qa_report.get("evidence", {})
-        if manifest_path.exists() and json.loads(manifest_path.read_text()).get("revision") != revision:
+        if manifest_path.exists() and json.loads(manifest_path.read_text("utf-8")).get("revision") != revision:
             for old in [*exp_dir.glob("slide_*.png"), *cap_dir.glob("*.txt"),
                         exp_dir / "video.mp4", exp_dir / "cover.png", exp_dir / "cover_4x5.png", manifest_path]:
                 old.unlink(missing_ok=True)
@@ -66,6 +66,9 @@ class ExportAdapter(PublishAdapter):
         manifest_path = exp_dir / "manifest.json"
         manifest = json.loads(manifest_path.read_text("utf-8")) if manifest_path.exists() else {"episode_id": eid, "campaign_id": campaign_id, "platforms": {}}
         manifest["revision"] = revision
+        preview = ("reviewer" in ep.get("claim_ids", []) or not qa_report.get("narration_verified")
+                   or (ep.get("template") == "hyperframes" and qa_report.get("layout_checked") is not True))
+        manifest["preview_only"] = preview
         manifest["assets"] = copied
         manifest["narration_verified"] = bool(qa_report.get("narration_verified"))
         manifest["platforms"][platform] = {
@@ -78,7 +81,7 @@ class ExportAdapter(PublishAdapter):
 
         # Write human-friendly SCHEDULE.md
         lines = [
-            f"# {eid} — 人工排程發片包",
+            f"# {eid} — " + ("僅供內部預覽，請勿發布" if preview else "人工排程發片包"),
             "",
             f"- 活動：`{campaign_id}`",
             f"- 旁白 ASR 反查：{'已通過' if qa_report.get('narration_verified') else '未完成（僅預覽，正式發片前請切換真實 TTS 並通過反查）'}",

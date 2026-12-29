@@ -1,0 +1,26 @@
+{
+  "campaign_id": "pb_reviewer_demo",
+  "platforms": ["youtube", "instagram"],
+  "episodes": [{
+    "id": "reviewer_friday",
+    "template": "product_showcase",
+    "claim_ids": ["reviewer"],
+    "demo_video": "out/demo/reviewer.mp4",
+    "sources": ["https://paperbond.jjmowlab.com/#reviewer"],
+    "hook": {"id": "change_day", "type": "parent_question", "text": "週五，還是週日？", "kicker": "紙屬英文・合成範例", "hypothesis": "透過比賽改期，示範用原文幫孩子找到改變答案的線索。"},
+    "steps": [
+      {"title": "看選答", "body": "選了週五，原本比賽的日子。"},
+      {"title": "找轉折", "body": "從 but 往後讀，比賽改到週日。"},
+      {"title": "問孩子", "body": "是哪幾個字讓你改了答案？"}
+    ],
+    "benefits": {"label": "AI 作答分析　／　合成範例", "title": "再問一句", "points": ["原本訂在哪一天？", "後來，因為下雨改到哪一天？"]},
+    "cta": {"comment_prompt": "陪孩子回到原文找線索。", "button": "看作答分析示意"},
+    "voice": {
+      "hook": "星期五，還是星期天？",
+      "showcase": "比賽原本在星期五，後來改到星期天。",
+      "benefits": "你從哪一句看出來？",
+      "cta": "陪孩子回到原文找線索。"
+    },
+    "caption_summary": "紙屬英文官網的合成範例。主課線上交卷後，若有 AI 作答分析，可以對照孩子的選答和正解，依據原文或題幹一起討論。每次至多三道有足夠線索的客觀錯題，不影響分數。"
+  }]
+}

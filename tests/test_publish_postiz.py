@@ -64,6 +64,11 @@ def test_postiz_payload_auth_and_reconcile(tmp_path: Path, monkeypatch):
     monkeypatch.setenv("POSTIZ_API_KEY", "raw-secret-key")
 
     sess = MagicMock()
+    sess.get.return_value.status_code = 200
+    sess.get.return_value.json.return_value = [
+        {"identifier": p, "id": i, "disabled": False, "refreshNeeded": False}
+        for p, i in (("instagram", "ig-1"), ("tiktok", "tt-1"), ("threads", "th"), ("facebook", "fb"))
+    ]
     up_resp = MagicMock()
     up_resp.json.return_value = {"id": "m1", "path": "https://uploads.postiz.com/v.mp4", "status": "ready"}
     up_resp.raise_for_status = MagicMock()
@@ -116,7 +121,7 @@ def test_postiz_payload_auth_and_reconcile(tmp_path: Path, monkeypatch):
     assert len(retried) == 1 and retried[0]["status"] == "draft"
 
     for pl, response in [("threads", TimeoutError()), ("facebook", MagicMock(json=lambda: [{}]))]:
-        ad.integrations[pl] = "id"
+        ad.integrations[pl] = {"threads": "th", "facebook": "fb"}[pl]
         args.update(platform=pl, caption=cap[pl])
         sess.post.side_effect = [up_resp, response]
         assert ad.publish_item(**args)["status"] == "unknown"

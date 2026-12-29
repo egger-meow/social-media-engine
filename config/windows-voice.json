@@ -1,0 +1,9 @@
+{
+  "tts": {
+    "provider": "custom_cmd",
+    "custom_cmd": {
+      "template": "powershell.exe -NoProfile -NonInteractive -File scripts/windows-voice.ps1 {text_file} {out_wav} 'Microsoft Hanhan Desktop'"
+    }
+  },
+  "asr": {"enabled": true, "model": "small", "local_only": true}
+}

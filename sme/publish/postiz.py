@@ -18,8 +18,15 @@ import requests
 
 from .. import db
 from ..evidence import verify
-from ..policy import PolicyViolation, check_adapter, check_publish_ready
+from ..policy import PolicyViolation, check_adapter, check_release
 from .base import PublishAdapter
+
+
+def api_key(name):
+    secret_file = os.getenv("POSTIZ_API_KEY_FILE")
+    if secret_file:
+        return Path(secret_file).read_text("utf-8").strip()
+    return os.getenv(name, "").strip()
 
 
 def check_schedule(mode, scheduled):
@@ -40,12 +47,13 @@ class PostizAdapter(PublishAdapter):
             raise PolicyViolation("only the approved Postiz cloud endpoint is enabled")
         self.api_key_env = str(self.pcfg.get("api_key_env") or "POSTIZ_API_KEY")
         self.integrations = dict(self.pcfg.get("integrations") or {})
+        self._checked = set()
         self.session = session if session is not None else requests.Session()
 
     def _headers(self) -> dict[str, str]:
         if os.getenv("SME_ROLE", "creative") != "publisher":
             raise PolicyViolation("creative worker cannot access Postiz")
-        key = os.environ.get(self.api_key_env, "").strip()
+        key = api_key(self.api_key_env)
         if not key:
             raise PolicyViolation(f"missing env var {self.api_key_env}: refusing to call Postiz API")
         # Postiz Public API uses raw API key directly in Authorization header (no 'Bearer ' prefix)
@@ -53,8 +61,37 @@ class PostizAdapter(PublishAdapter):
 
     def list_integrations(self) -> list[dict]:
         resp = self.session.get(f"{self.base_url}/integrations", headers=self._headers(), timeout=30, allow_redirects=False)
-        resp.raise_for_status()
-        return resp.json()
+        if resp.status_code != 200:
+            raise PolicyViolation("Postiz integration lookup failed")
+        rows = resp.json()
+        if not isinstance(rows, list) or not all(isinstance(row, dict) for row in rows):
+            raise PolicyViolation("unexpected Postiz integration response")
+        return rows
+
+    def check_accounts(self, platforms=None):
+        targets = sorted(set(platforms if platforms is not None else
+                             [k for k, v in self.integrations.items() if v]))
+        check_adapter(self.name, targets)
+        if not targets:
+            raise PolicyViolation("no mapped Postiz accounts")
+        self._checked.clear()
+        rows = self.list_integrations()
+        states = {}
+        for platform in targets:
+            expected = str(self.integrations.get(platform) or "").strip()
+            matches = [r for r in rows if expected and r.get("id") == expected]
+            if len(matches) != 1:
+                states[platform] = "missing_or_ambiguous"
+            elif matches[0].get("identifier") != platform:
+                states[platform] = "provider_mismatch"
+            elif matches[0].get("disabled") is not False or matches[0].get("refreshNeeded") is not False:
+                states[platform] = "disabled_or_disconnected"
+            else:
+                states[platform] = "ready"
+        passed = all(state == "ready" for state in states.values())
+        if passed:
+            self._checked = {(p, self.integrations[p].strip()) for p in targets}
+        return {"passed": passed, "accounts": states, "read_only": True}
 
     def upload_file(self, path: Path, *, expected: str, adjust: bool = False) -> dict:
         mime = "video/mp4" if path.suffix.lower() == ".mp4" else ("image/png" if path.suffix.lower() == ".png" else "image/jpeg")
@@ -150,10 +187,10 @@ class PostizAdapter(PublishAdapter):
         force: bool = False,
     ) -> dict:
         check_adapter(self.name, [platform])
+        check_release(ep, qa_report)
         pub_cfg = self.cfg.get("publishing") or {}
         if pub_cfg.get("enabled") is not True:
             raise PolicyViolation("publishing.enabled is false: refusing network publish to Postiz")
-        check_publish_ready(qa_report)
         verify(campaign_id, ep, media_dir, qa_report)
         if mode not in ("draft", "schedule", "now"):
             raise PolicyViolation("invalid post mode")
@@ -195,6 +232,9 @@ class PostizAdapter(PublishAdapter):
         if ready["status"] == "skipped_duplicate":
             return dict(ready, episode_id=eid, platform=platform, adapter=self.name)
         integration_id = ready["integration"]
+        if (platform, integration_id) not in self._checked:
+            if not self.check_accounts([platform])["passed"]:
+                raise PolicyViolation("Postiz account unavailable or mismatched")
         payload_hash, retries = ready["hash"], ready["retries"]
         headers = self._headers()
         if not db.reserve_post(eid, platform, self.name, mode, scheduled_utc, payload_hash):

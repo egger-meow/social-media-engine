@@ -51,6 +51,14 @@ def check_publish_ready(qa_report: dict, require_narration_verified: bool = True
         raise PolicyViolation("narration not back-transcribed/verified (silent or unchecked TTS): refusing to publish")
 
 
+def check_release(ep: dict, qa_report: dict) -> None:
+    if "reviewer" in ep.get("claim_ids", []):
+        raise PolicyViolation("Reviewer availability unconfirmed, internal preview only")
+    if ep.get("template") == "hyperframes" and qa_report.get("layout_checked") is not True:
+        raise PolicyViolation("HyperFrames layout check required")
+    check_publish_ready(qa_report)
+
+
 def assert_no_meta_browser(action: str) -> None:
     """Call-site guard for any helper that could touch a browser (e.g. product demo capture)."""
     lowered = action.lower()

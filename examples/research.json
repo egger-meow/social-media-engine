@@ -1,0 +1,26 @@
+[
+  {
+    "week": "2026-W53", "kind": "competitor", "topic": "VoiceTube 的查字與標記",
+    "url": "https://tw.voicetube.com/index.php/tour",
+    "takeaways": ["導覽把查字和畫記放在閱讀當下。"],
+    "apply": "試兩種開場，同一句英文，先問線索在哪裡，或先請孩子圈一個字。"
+  },
+  {
+    "week": "2026-W53", "kind": "course", "topic": "VOA 入門英語課的情境練習",
+    "url": "https://learningenglish.voanews.com/a/lets-learn-english-lesson-one/3111026.html",
+    "takeaways": ["課程以生活對話帶入發音和短測驗。"],
+    "apply": "另寫一則借書櫃檯的公告，請孩子指出判斷開放時間的原句。"
+  },
+  {
+    "week": "2026-W53", "kind": "platform", "topic": "YouTube Shorts 成效判讀",
+    "url": "https://support.google.com/youtube/answer/12942217?co=YOUTUBE._YTVideoType%3Dshorts&hl=en",
+    "takeaways": ["用相同形式的作品互相比較，避免把單一爆量作品當基準。"],
+    "apply": "同平台同格式分組，觀察開場改動後的合格註冊率，樣本不足就續測。"
+  },
+  {
+    "week": "2026-W53", "kind": "course", "topic": "YouTube Shorts 剪輯教學",
+    "url": "https://support.google.com/youtube/answer/13380879",
+    "takeaways": ["讓文字依序出現，控制每段文字進場和退場的時間，協助觀眾理解畫面。"],
+    "apply": "閱讀動畫先問傳球對象，再顯示例句，留出讀題時間後才揭曉答案。"
+  }
+]

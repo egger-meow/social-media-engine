@@ -54,6 +54,13 @@ def load_brand(brand_id: str) -> dict:
     if not base.is_dir():
         raise FileNotFoundError(f"unknown brand '{brand_id}' (expected {base})")
     brand = json.loads((base / "brand.json").read_text("utf-8"))
+    if os.name == "nt" and brand_id == "paperbond":
+        fonts = brand["fonts"]
+        folder = Path(os.getenv("SystemRoot", "C:/Windows")) / "Fonts"
+        for role in fonts["files"]:
+            family = "Serif" if role.startswith("serif") else "Sans"
+            fonts["files"][role] = str(folder / f"Noto{family}TC-VF.ttf")
+        fonts["ttc_index_tc"] = {"serif": 0, "sans": 0}
     for extra in ("claims", "hooks"):
         p = base / f"{extra}.json"
         brand[extra] = json.loads(p.read_text("utf-8")) if p.exists() else {}

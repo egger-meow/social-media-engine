@@ -102,7 +102,7 @@ def measure_audio(mp4_path: Path, target_lufs: float = -16.0, tol: float = 1.0) 
     tail_slice = tail_arr[-int(48000 * 0.15):] if len(tail_arr) > int(48000 * 0.15) else tail_arr
     rms = float(np.sqrt(np.mean(tail_slice ** 2))) if len(tail_slice) else 0.0
     tail_dbfs = 20.0 * math.log10(max(rms, 1e-6))
-    tail_ok = tail_dbfs < -30.0
+    tail_ok = tail_cmd.returncode == 0 and len(tail_cmd.stdout) >= 7200 * 4 and tail_dbfs < -30.0
 
     return {
         "passed": lufs_ok and clip_ok and tail_ok,

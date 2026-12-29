@@ -57,7 +57,7 @@ def build(camp, start=None):
                           f'<figcaption>{escape(h.get("id", str(i+1)))} · {escape(h["type"])}<p>{escape(h["hypothesis"])}</p></figcaption></figure>')
         report = directory / "qa_report.json"
         if report.exists():
-            qa = json.loads(report.read_text())
+            qa = json.loads(report.read_text("utf-8"))
             try:
                 verify(cid, ep, directory, qa)
                 slides = ep.get("format") == "carousel"
@@ -72,6 +72,8 @@ def build(camp, start=None):
                 media += f'<p><a href="{eid}/contact_sheet.png">檢查全片縮圖</a> · <a href="{eid}/qa_report.json">QA</a></p>'
             except PolicyViolation:
                 status = "素材已變更 · 請重製"
+        if "reviewer" in ep.get("claim_ids", []) or (report.exists() and qa.get("layout_checked") is False):
+            status += " · 僅供內部預覽，請勿發布"
         copy = ''.join(f'<details><summary>{escape(k)}</summary><pre>{escape(v["title"])}\n{escape(v["text"])}</pre></details>'
                        for k,v in slot["captions"].items())
         title = escape(plain((ep.get("hook") or {}).get("text") or ep.get("topic") or eid))

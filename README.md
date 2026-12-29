@@ -1,5 +1,12 @@
 # PaperBond Social Media Engine
 
+## v0.4.0
+
+從 [實作計畫與驗收手冊](docs/V04.md) 開始。先用 `python engine.py brief --compact --json` 讀取下一輪策略，再以 `python engine.py product-check ../eng-tutor-saas --json` 對照已核閱的產品程式。Reviewer 的五張輪播限內部審稿。正式發布金鑰只交給獨立 Publisher。
+
+- [問句與指令開場實驗](examples/kinetic.json) · [公開試讀展示](examples/product-demo.json) · [Reviewer 公開示例實錄](examples/reviewer-demo.json) · [Reviewer 教學輪播](examples/reviewer-preview.json)
+- [研究筆記](examples/research.json) · [Windows 本機配音](config/windows-voice.json) · [容器隔離檢查](scripts/isolation-check.py)
+
 Agent-native organic marketing engine for **紙屬英文 PaperBond** (`https://paperbond.jjmowlab.com/`).
 
 **Design philosophy**: Grokbot owns creative direction, hooks, experiments, and weekly learning. Deterministic Python + Pillow + HyperFrames + FFmpeg + SQLite own validation, TTS caching, ASR back-transcription, motion rendering, LUFS mastering, QA gating, scheduling, and retry reconciliation — minimizing LLM token burn while maintaining editorial, Apple-clean PaperBond aesthetics.
@@ -38,7 +45,7 @@ python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
 .venv/bin/python engine.py publish examples/campaign.json --adapter export
 
 # 5. Generate compact strategic brief for Grokbot's next weekly batch
-.venv/bin/python engine.py brief --brand paperbond --json
+.venv/bin/python engine.py brief --brand paperbond --compact --json
 ```
 
 See [`AGENTS.md`](AGENTS.md), [`docs/OPERATIONS.md`](docs/OPERATIONS.md), [`docs/GROKBOT_GUIDE.md`](docs/GROKBOT_GUIDE.md), and [`docs/GROWTH_PLAYBOOK.md`](docs/GROWTH_PLAYBOOK.md).

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import sys
 import sqlite3
 import subprocess
@@ -34,14 +35,41 @@ def _emit(data: dict, as_json: bool) -> None:
 
 def cmd_ops(args):
     from sme.operations import doctor, queue, backup
-    if args.cmd == "backup":
+    if args.cmd == "handoff":
+        from sme.operations import handoff
+        result = handoff(_load_json(args.campaign), Path(args.destination))
+    elif args.cmd == "product-check":
+        from sme.analytics.growth import product_check
+        result = product_check(Path(args.repo))
+    elif args.cmd == "backup":
         result = backup(Path(args.destination))
     elif args.cmd == "queue":
         result = queue()
     else:
         result = doctor()
     _emit(result, args.json)
-    return int(bool(result.get("local_issues")))
+    return int(bool(result.get("local_issues")) or result.get("passed") is False)
+
+
+def cmd_probe(args):
+    cfg = config.settings()
+    if args.probe == "accounts":
+        result = PostizAdapter(cfg).check_accounts()
+    else:
+        from sme.audio.tts import synthesize
+        from sme.audio.asr import verify_audio
+        if cfg["tts"]["provider"] == "silent" or cfg["asr"].get("enabled") is not True:
+            raise PolicyViolation("voice probe requires speech and enabled ASR")
+        if cfg["tts"]["provider"] == "cartesia" and not args.allow_paid:
+            raise PolicyViolation("Cartesia probe requires --allow-paid")
+        if not args.text.strip() or len(args.text) > 120:
+            raise ValueError("probe text must have 1 to 120 characters")
+        track = synthesize(args.text, cfg, config.CACHE)
+        check = verify_audio(Path(track["path"]), args.text, cfg, config.CACHE, track["synthetic_silence"])
+        result = {"passed": check["verified"], "provider": track["provider"], "duration": track["duration"],
+                  "cached": track["cached"], "path": track["path"], "asr": check}
+    _emit(result, args.json)
+    return int(not result["passed"])
 
 
 def cmd_validate(args) -> int:
@@ -223,6 +251,11 @@ def cmd_publish(args) -> int:
                                   qa_report=report, platform=platform,
                                   caption=slot["captions"][platform],
                                   scheduled_utc=slot["scheduled_utc"], mode=mode)
+        if not args.dry_run:
+            accounts = adapter.check_accounts([p for slot in plan for p in slot["platforms"]])
+            if not accounts["passed"]:
+                _emit(accounts, args.json)
+                return 1
     if args.dry_run and adapter_name == "export":
         from sme.policy import check_publish_ready
         for slot in plan:
@@ -289,11 +322,31 @@ def cmd_reconcile(args) -> int:
 
 def cmd_brief(args) -> int:
     res = build_grokbot_brief(brand_id=args.brand, days=args.days)
+    if args.compact:
+        from sme.analytics.growth import compact_brief
+        res = compact_brief(res)
     _emit(res, args.json)
     return 0
 
 
 def cmd_metrics(args) -> int:
+    if args.action == "conversions":
+        from sme.analytics.growth import import_conversions
+        _emit(import_conversions(Path(args.file)), args.json)
+        return 0
+    if args.action == "export":
+        if os.getenv("SME_ROLE") != "publisher":
+            raise PolicyViolation("Postiz metric export requires publisher role")
+        from sme.analytics.engine import FIELDS
+        with db.connect() as conn:
+            records = conn.execute("""SELECT m.*, f.fields FROM metrics m JOIN metric_fields f
+                ON f.metric_id=m.id WHERE m.source='postiz_api' ORDER BY m.id""")
+            rows = [{k: r[k] for k in ["episode_id", "platform", "captured_at", *json.loads(r["fields"])]
+                     if k in (*FIELDS, "episode_id", "platform", "captured_at")} for r in records]
+        with open(args.file, "x", encoding="utf-8") as dest:
+            json.dump(rows, dest)
+        _emit({"exported": len(rows)}, args.json)
+        return 0
     if args.action == "import":
         res = import_metrics(Path(args.file))
         _emit(res, args.json)
@@ -308,7 +361,19 @@ def cmd_metrics(args) -> int:
 
 
 def cmd_experiment(args) -> int:
+    if args.action == "assign":
+        from sme.analytics.growth import assign
+        _emit(assign(args.id, args.brand, args.episodes), args.json)
+        return 0
     if args.action == "create":
+        from sme.policy import SUPPORTED_PLATFORMS
+        if (args.variable not in {"hook_id", "hook_type", "template"} or not args.control.strip()
+                or not args.variant.strip() or args.control == args.variant or args.min_sample < 1
+                or args.platform not in SUPPORTED_PLATFORMS | {"all"}
+                or args.format not in ("short_video", "carousel")):
+            raise ValueError("invalid experiment arms, format, sample or platform")
+        if any(e["id"] == args.id for e in db.list_experiments()):
+            raise ValueError("experiment ID already used")
         db.upsert_experiment(
             exp_id=args.id,
             brand_id=args.brand,
@@ -344,6 +409,10 @@ def cmd_experiment(args) -> int:
 
 
 def cmd_learn(args) -> int:
+    if args.action == "import":
+        from sme.analytics.growth import research
+        _emit(research(Path(args.file), args.brand), args.json)
+        return 0
     if args.action == "add":
         tips = [t.strip() for t in args.takeaways.split("|") if t.strip()]
         nid = db.add_learning_note(
@@ -380,6 +449,26 @@ def build_parser() -> argparse.ArgumentParser:
             sp.add_argument("destination")
         add_common(sp)
         sp.set_defaults(func=cmd_ops)
+
+    sp = sub.add_parser("handoff", help="Stage verified media for independent publisher review")
+    sp.add_argument("campaign")
+    sp.add_argument("destination")
+    add_common(sp)
+    sp.set_defaults(func=cmd_ops)
+
+    sp = sub.add_parser("product-check", help="Compare reviewed product code to a local checkout")
+    sp.add_argument("repo")
+    add_common(sp)
+    sp.set_defaults(func=cmd_ops)
+
+    sp = sub.add_parser("probe", help="Test configured voice + ASR or check Postiz mappings read-only")
+    probes = sp.add_subparsers(dest="probe", required=True)
+    voice = probes.add_parser("voice")
+    voice.add_argument("--text", default="請先讀完這個故事，再回答問題。")
+    voice.add_argument("--allow-paid", action="store_true")
+    add_common(voice)
+    add_common(probes.add_parser("accounts"))
+    sp.set_defaults(func=cmd_probe)
 
     sp = sub.add_parser("validate", help="Validate campaign schema, claims whitelist, English, and font glyphs")
     sp.add_argument("campaign")
@@ -450,11 +539,16 @@ def build_parser() -> argparse.ArgumentParser:
     sp = sub.add_parser("brief", help="Generate token-efficient weekly Grokbot strategic brief")
     sp.add_argument("--brand", default="paperbond")
     sp.add_argument("--days", type=int, default=14)
+    sp.add_argument("--compact", action="store_true", help="Return only creative decisions and signals")
     add_common(sp)
     sp.set_defaults(func=cmd_brief)
 
     sp = sub.add_parser("metrics", help="Import CSV/JSON metrics or sync from Postiz")
     msub = sp.add_subparsers(dest="action", required=True)
+    for name in ("conversions", "export"):
+        action = msub.add_parser(name)
+        action.add_argument("file")
+        add_common(action)
     m_imp = msub.add_parser("import")
     m_imp.add_argument("file")
     add_common(m_imp)
@@ -464,6 +558,11 @@ def build_parser() -> argparse.ArgumentParser:
 
     sp = sub.add_parser("experiment", help="Manage growth experiments")
     esub = sp.add_subparsers(dest="action", required=True)
+    assign = esub.add_parser("assign")
+    assign.add_argument("--brand", default="paperbond")
+    assign.add_argument("id")
+    assign.add_argument("episodes", nargs="+")
+    add_common(assign)
     ec = esub.add_parser("create")
     ec.add_argument("--id", required=True)
     ec.add_argument("--brand", default="paperbond")
@@ -488,6 +587,10 @@ def build_parser() -> argparse.ArgumentParser:
 
     sp = sub.add_parser("learn", help="Track weekly creative learning notes")
     lsub = sp.add_subparsers(dest="action", required=True)
+    notes = lsub.add_parser("import")
+    notes.add_argument("file")
+    notes.add_argument("--brand", default="paperbond")
+    add_common(notes)
     la = lsub.add_parser("add")
     la.add_argument("--brand", default="paperbond")
     la.add_argument("--week", required=True)
@@ -518,6 +621,15 @@ def main(argv: list[str] | None = None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
     try:
+        role = os.getenv("SME_ROLE", "creative")
+        if role not in {"creative", "publisher"}:
+            raise PolicyViolation("unknown worker role")
+        if role == "publisher" and (args.cmd in {"render", "demo", "pick", "studio", "handoff"} or
+                                    (args.cmd == "probe" and args.probe == "voice")):
+            raise PolicyViolation("publisher cannot execute creative jobs")
+        if role != "publisher" and args.cmd in {"render", "demo", "probe"} and (
+                os.getenv("POSTIZ_API_KEY") or os.getenv("POSTIZ_API_KEY_FILE")):
+            raise PolicyViolation("remove publisher credentials from creative worker")
         return int(args.func(args))
     except PolicyViolation as exc:
         _emit({"error": "POLICY_VIOLATION", "message": str(exc)}, getattr(args, "json", False))
@@ -533,4 +645,5 @@ def main(argv: list[str] | None = None) -> int:
 
 
 if __name__ == "__main__":
+    sys.stdout.reconfigure(encoding="utf-8")
     sys.exit(main())

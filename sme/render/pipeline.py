@@ -2,12 +2,13 @@
 from __future__ import annotations
 
 import json
+import hashlib
 import subprocess
 from pathlib import Path
 
 from PIL import Image
 
-from .. import config, db
+from .. import config, db, __version__
 from ..evidence import seal, verify
 from ..policy import PolicyViolation
 from ..audio.asr import verify_audio
@@ -15,7 +16,7 @@ from ..audio.mix import mix_master
 from ..audio.tts import synthesize, effective_tts
 from ..locks import exclusive
 from ..qa.gate import run_qa
-from .hyperframes import render_hyperframes
+from .hyperframes import render_hyperframes, _cli
 from .posts import render_carousel, render_cover
 from .stage import Stage, split_subtitle, subtitle_at
 from .templates import build_scenes
@@ -49,6 +50,12 @@ def render_episode(
         return _render(ep, campaign_id, brand_id, force, subtitles)
 
 
+def _demo_hash(ep):
+    if ep.get("template") == "product_showcase" and ep.get("demo_video"):
+        with Path(ep["demo_video"]).open("rb") as stream:
+            return hashlib.file_digest(stream, "sha256").hexdigest()
+
+
 def _render(ep, campaign_id, brand_id, force, subtitles):
     cfg = config.settings()
     config.ensure_dirs()
@@ -58,20 +65,30 @@ def _render(ep, campaign_id, brand_id, force, subtitles):
     tpl = ep.get("template", "")
     eid = ep["id"]
     out_dir = config.OUT / campaign_id / eid
+    kinetic = tpl == "hyperframes" and Path(ep["project_dir"]).resolve() == (
+        config.ROOT / "templates/hyperframes/paperbond-kinetic").resolve()
 
     digest = db.content_hash({
         "episode": ep,
         "brand_id": b_id,
-        "tts": effective_tts(cfg), "asr": cfg["asr"], "brand": brand.raw,
+        "tts": effective_tts(cfg), "asr": cfg["asr"],
+        "brand": {k: v for k, v in brand.raw.items() if k not in ("claims", "hooks", "_dir")},
         "render": cfg["render"],
         "audio": cfg["audio"],
         "subtitles": subtitles,
-        "engine_ver": "0.3.0",
+        "engine_ver": __version__,
+        "demo": _demo_hash(ep),
+        "composition": ([(Path(ep["project_dir"]) / "index.html").read_text("utf-8"), _cli()]
+                        if kinetic else None),
     })
 
     existing = db.get_episode(eid)
+    hook = ep.get("hook") or {}
+    if existing:
+        with db.connect() as conn:
+            db.check_identity(conn, eid, campaign_id, b_id, fmt, tpl, hook.get("id", ""), hook.get("type", ""))
     qa_path = out_dir / "qa_report.json"
-    if tpl != "hyperframes" and not force and existing and existing["content_hash"] == digest and qa_path.exists():
+    if (tpl != "hyperframes" or kinetic) and not force and existing and existing["content_hash"] == digest and qa_path.exists():
         try:
             qa = json.loads(qa_path.read_text("utf-8"))
             verify(campaign_id, ep, out_dir, qa)
@@ -85,8 +102,6 @@ def _render(ep, campaign_id, brand_id, force, subtitles):
     qa_path.unlink(missing_ok=True)
     for old in out_dir.glob("slide_*.png"):
         old.unlink()
-    hook = ep.get("hook") or {}
-
     # ---------------- Carousel path ----------------
     if fmt == "carousel":
         res = render_carousel(brand, ep, out_dir)
@@ -133,9 +148,13 @@ def _render(ep, campaign_id, brand_id, force, subtitles):
             audio_wav = out_dir / "master.wav"
             mix_master([], [(0.0, "whoosh")], dur, audio_wav, cfg, config.CACHE, True)
 
-        mp4 = render_hyperframes({**ep, "duration_s": dur}, out_dir, cfg, audio_wav=audio_wav)
+        mp4 = render_hyperframes({**ep, "duration_s": dur}, out_dir, cfg, audio_wav=audio_wav,
+                                 subtitles=subtitles)
         render_cover(brand, ep, out_dir / "cover.png", out_dir / "cover_4x5.png")
         qa = run_qa(ep, mp4, out_dir, brand.raw, [], asr_results, cfg)
+        qa["layout_checked"] = bool(_cli())
+        if not qa["layout_checked"]:
+            qa["checks"].append({"name": "hyperframes_layout", "status": "warn"})
         seal(campaign_id, ep, out_dir, qa, digest)
         db.upsert_episode(
             episode_id=eid, campaign_id=campaign_id, brand_id=b_id,

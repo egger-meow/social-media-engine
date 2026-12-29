@@ -140,8 +140,9 @@ def _cached(text, tts_cfg, cache_dir):
         txt_file = tdir / f"{digest}.txt"
         raw_wav = tdir / f"{digest}.raw.wav"
         txt_file.write_text(text, "utf-8")
-        cmd_str = tpl.format(text_file=shlex.quote(str(txt_file)), out_wav=shlex.quote(str(raw_wav)))
-        subprocess.run(shlex.split(cmd_str), check=True, timeout=180)
+        raw_wav.unlink(missing_ok=True)
+        command = [s.format(text_file=str(txt_file), out_wav=str(raw_wav)) for s in shlex.split(tpl)]
+        subprocess.run(command, check=True, timeout=180, stdout=subprocess.DEVNULL)
         _resample_48k_mono(raw_wav, out_wav)
         raw_wav.unlink(missing_ok=True)
         txt_file.unlink(missing_ok=True)

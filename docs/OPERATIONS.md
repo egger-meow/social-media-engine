@@ -1,5 +1,7 @@
 # PaperBond Social Media Engine — Operations Manual
 
+Read [v0.4 deployment and acceptance](V04.md) for role isolation, account checks, approved media transfer and the offline Windows voice path.
+
 ## 1. Non-negotiable Meta Publishing Safety Boundary
 - Grokbot **must NEVER** open, log into, scrape, click, or automate posting on Instagram, Facebook, Threads, or Meta Business Suite via browser automation, session cookies, or stealth tooling.
 - `sme/policy.py` enforces this in code:
@@ -30,11 +32,10 @@ Drop royalty-free / licensed `.mp3` or `.wav` tracks into `assets/music/`. The m
 1. Create your Postiz account (cloud) and connect Instagram, Facebook Page, Threads, YouTube, TikTok, and X via official OAuth inside Postiz.
 2. Fetch connected channel IDs: `curl -H "Authorization: $POSTIZ_API_KEY" https://api.postiz.com/public/v1/integrations`
 3. Map each channel ID in `config/engine.json` under `publishing.postiz.integrations`.
-4. Use `SME_ROLE=publisher` on the isolated publisher only. Set `publishing.enabled=true` there and retain draft mode for the first week so you can eyeball drafts in Postiz before promoting to `schedule`.
+4. Use `SME_ROLE=publisher` on the isolated publisher only. With publishing still disabled, run `python engine.py probe accounts --json` to verify channel mappings read-only. Enable publishing only for an approved operation.
 5. Dry-run first, then use the same explicit date for the approved operation.
    ```bash
    python engine.py publish examples/campaign.json --adapter postiz --mode draft --dry-run --json
-   python engine.py reconcile examples/campaign.json --adapter postiz
    ```
 
 ## 6. Recommended Cron Jobs (Zero LLM Tokens!)
@@ -47,7 +48,7 @@ Drop royalty-free / licensed `.mp3` or `.wav` tracks into `assets/music/`. The m
 ```
 
 ## 7. HyperFrames Creative Mode (30% Budget)
-Optional: ensure Node 22+ and `npx hyperframes` are available for HTML/CSS/GSAP motion pieces under `templates/hyperframes/`. When `npx hyperframes` is absent, `sme/render/hyperframes.py` deterministically falls back to headless Chromium stepping `window.__seek(t)`.
+Install the pinned CLI per [template instructions](../templates/hyperframes/README.md). The Chromium fallback stepping `window.__seek(t)` is preview-only.
 
 ## 8. Product Demos (Authorized URLs Only)
 `sme/render/product_demo.py` only allows `paperbond.jjmowlab.com`, `localhost`, and `127.0.0.1`:

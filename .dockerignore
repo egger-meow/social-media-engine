@@ -1,0 +1,15 @@
+**
+!requirements.txt
+!engine.py
+!sme/
+!sme/**
+!examples/
+!examples/campaign.json
+!brands/
+!brands/paperbond/
+!brands/paperbond/*.json
+!templates/
+!templates/hyperframes/
+!templates/hyperframes/**/index.html
+**/__pycache__/
+**/*.pyc

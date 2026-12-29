@@ -1,0 +1,25 @@
+{
+  "campaign_id": "pb_demo",
+  "platforms": ["youtube", "facebook"],
+  "episodes": [{
+    "id": "demo_library",
+    "template": "product_showcase",
+    "demo_video": "out/demo/sample.mp4",
+    "sources": ["https://paperbond.jjmowlab.com/sample"],
+    "hook": {"id": "library_walk", "type": "product", "text": "孩子想讀哪個故事？", "kicker": "紙屬英文・公開試讀", "hypothesis": "讓家長先看選故事的畫面，再介紹練習流程。"},
+    "steps": [
+      {"title": "選主題", "body": "從籃球、海洋或花園開始。"},
+      {"title": "讀故事", "body": "先看學習目標，再讀英文。"},
+      {"title": "找線索", "body": "回到文章，找出支持答案的句子。"}
+    ],
+    "benefits": {"title": "陪孩子多問一句", "points": ["你從哪一句看出來？", "換個答案，意思會差在哪裡？"]},
+    "cta": {"comment_prompt": "一起挑一篇故事吧。", "button": "看看公開試讀"},
+    "voice": {
+      "hook": "孩子想讀哪個故事？",
+      "showcase": "先選一個喜歡的主題，再讀一篇英文故事。",
+      "benefits": "你從哪一句看出來？",
+      "cta": "一起挑一篇故事吧。"
+    },
+    "caption_summary": "這是紙屬英文的公開合成範例。選一個主題，和孩子一起讀完故事，再回原文找線索。"
+  }]
+}

@@ -1,0 +1,44 @@
+x-worker: &worker
+  build: .
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: [no-new-privileges:true]
+  tmpfs: ["/tmp:rw,noexec,nosuid,size=256m"]
+  pids_limit: 256
+services:
+  creative:
+    <<: *worker
+    user: "12001:12001"
+    network_mode: none
+    environment:
+      SME_ROLE: creative
+      SME_DB: /creative/state.sqlite3
+      SME_CACHE: /creative/cache
+      SME_OUT: /creative/out
+    volumes:
+      - creative:/creative
+  publisher:
+    <<: *worker
+    profiles: [publisher]
+    user: "12002:12002"
+    environment:
+      SME_ROLE: publisher
+      SME_DB: /publisher/state.sqlite3
+      SME_CONFIG: /approved/config.json
+      SME_OUT: /approved/out
+      POSTIZ_API_KEY_FILE: /run/secrets/postiz
+    volumes:
+      - publisher:/publisher
+      - type: bind
+        source: ${SME_APPROVED_DIR:-./state/approved}
+        target: /approved
+        read_only: true
+        bind:
+          create_host_path: false
+    secrets: [postiz]
+volumes:
+  creative:
+  publisher:
+secrets:
+  postiz:
+    file: ${SME_POSTIZ_FILE:-./state/secrets/postiz.key}

@@ -11,6 +11,7 @@ from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
 from .. import db
+from .growth import attribution, evaluate
 
 
 def taiwan_exam_hint(today: date | None = None) -> dict:
@@ -70,7 +71,7 @@ def _snapshot(conn, r, default_source):
     cursor = conn.execute(
         f"INSERT INTO metrics (episode_id, platform, source, captured_at, {cols}) "
         f"VALUES (?, ?, ?, ?, {placeholders})",
-        (eid.strip(), plat, r.get("source") or default_source,
+        (eid.strip(), plat, default_source,
          stamp.astimezone(timezone.utc).isoformat(), *values.values()))
     conn.execute("INSERT INTO metric_fields VALUES (?, ?)", (cursor.lastrowid, json.dumps(list(values))))
 
@@ -127,7 +128,9 @@ def _group_perf(rows: list[dict], key_field: str) -> list[dict]:
 
 
 def build_grokbot_brief(brand_id: str = "paperbond", days: int = 14, db_path: Path | None = None, today: date | None = None) -> dict:
-    """Emit a token-efficient strategic brief (< 700 tokens) for Grokbot's weekly batch planning."""
+    """Emit bounded observations for Grokbot's weekly batch planning."""
+    if not 1 <= days <= 3650:
+        raise ValueError("days must be 1..3650")
     cutoff = (datetime.now(timezone.utc) - timedelta(days=days)).replace(microsecond=0).isoformat().replace("+00:00", "Z")
     with db.connect(db_path) as conn:
         snapshots = conn.execute("""
@@ -138,15 +141,24 @@ def build_grokbot_brief(brand_id: str = "paperbond", days: int = 14, db_path: Pa
             ORDER BY julianday(m.captured_at) DESC, m.id DESC
         """, (brand_id, cutoff))
         latest = {}
+        paired = {}
         for r in snapshots:
             key = r["episode_id"], r["platform"]
             entry = latest.setdefault(key, {k: r[k] for k in ("platform", "format", "template", "hook_type")})
-            for field in json.loads(r["fields"]) if r["fields"] else FIELDS:
+            fields = json.loads(r["fields"]) if r["fields"] else FIELDS
+            # Experiments need a single observation with both counts explicitly reported.
+            # Legacy rows cannot distinguish missing signups from a measured zero.
+            if r["fields"] and {"views", "qualified_signups"} <= set(fields):
+                paired.setdefault(key, {k: r[k] for k in ("views", "qualified_signups")})
+            for field in fields:
                 entry.setdefault(field, r[field])
         rows = list(latest.values())
+        outcomes = attribution(conn, brand_id, cutoff)
+        active_exps = db.list_experiments(brand_id, status="active", db_path=db_path)[:5]
+        for exp in active_exps:
+            exp["results"] = evaluate(conn, exp, paired)
 
     recent = db.recent_episodes(brand_id, limit=10, db_path=db_path)
-    active_exps = db.list_experiments(brand_id, status="active", db_path=db_path)[:5]
     learnings = db.list_learning_notes(brand_id, limit=5, db_path=db_path)
 
     return {
@@ -164,12 +176,19 @@ def build_grokbot_brief(brand_id: str = "paperbond", days: int = 14, db_path: Pa
         ],
         "perf_by_hook_type": _group_perf(rows, "hook_type"),
         "perf_by_template": _group_perf(rows, "template"),
+        "attributed_events": {
+            "totals": {k: sum(r[k] for r in outcomes) if outcomes else None
+                       for k in ("signups", "first_payments", "refunded_twd", "net_twd")},
+            "top": outcomes[:3],
+        },
         "active_experiments": [
-            {"id": x["id"], "var": x["variable"], "hyp": x["hypothesis"][:80], "ctrl": x["control_val"], "test": x["variant_val"]}
+            {"id": x["id"], "var": x["variable"], "hyp": x["hypothesis"][:80], "ctrl": x["control_val"],
+             "test": x["variant_val"], "results": x["results"]}
             for x in active_exps
         ],
         "recent_learnings": [
-            {"wk": l["week"], "topic": l["topic"], "tips": l["takeaways"][:2]}
+            {"wk": l["week"], "topic": l["topic"][:80], "tips": [s[:100] for s in l["takeaways"][:2]],
+             "apply": l["applied_to"][:120], "source": l["source_url"][:250]}
             for l in learnings
         ],
         "rules_reminder": [

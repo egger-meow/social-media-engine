@@ -69,6 +69,24 @@ CREATE TABLE IF NOT EXISTS metric_fields (
 );
 CREATE INDEX IF NOT EXISTS metrics_series ON metrics(episode_id, platform, captured_at);
 
+CREATE TABLE IF NOT EXISTS conversions (
+    event_id TEXT PRIMARY KEY,
+    episode_id TEXT NOT NULL,
+    platform TEXT NOT NULL,
+    kind TEXT NOT NULL CHECK(kind IN ('qualified_signup','first_payment','refund')),
+    amount_twd INTEGER NOT NULL,
+    payment_id TEXT,
+    occurred_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS conversions_window ON conversions(occurred_at, episode_id);
+
+CREATE TABLE IF NOT EXISTS experiment_members (
+    experiment_id TEXT NOT NULL,
+    episode_id TEXT NOT NULL,
+    arm TEXT NOT NULL,
+    PRIMARY KEY(experiment_id, episode_id)
+);
+
 CREATE TABLE IF NOT EXISTS experiments (
     id TEXT PRIMARY KEY,
     brand_id TEXT NOT NULL,
@@ -124,6 +142,21 @@ def init_db(db_path: Path | None = None) -> Path:
     return path
 
 
+def check_identity(conn, episode_id, campaign_id, brand_id, fmt, template, hook_id, hook_type):
+    existing = conn.execute("SELECT * FROM episodes WHERE id=?", (episode_id,)).fetchone()
+    if existing:
+        changed = (existing["campaign_id"], existing["brand_id"], existing["format"],
+                   existing["template"], existing["hook_id"], existing["hook_type"]) != (
+                       campaign_id, brand_id, fmt, template, hook_id, hook_type)
+        if changed and conn.execute("""
+            SELECT 1 FROM conversions WHERE episode_id=?
+            UNION ALL SELECT 1 FROM experiment_members WHERE episode_id=?
+            UNION ALL SELECT 1 FROM metrics WHERE episode_id=?
+            UNION ALL SELECT 1 FROM publications WHERE episode_id=? AND adapter='postiz'
+        """, (episode_id,) * 4).fetchone():
+            raise ValueError("observed episode identity is frozen, use a new episode ID")
+
+
 def upsert_episode(
     *,
     episode_id: str,
@@ -142,6 +175,8 @@ def upsert_episode(
 ) -> None:
     ts = now_iso()
     with connect(db_path) as conn:
+        conn.execute("BEGIN IMMEDIATE")
+        check_identity(conn, episode_id, campaign_id, brand_id, fmt, template, hook_id, hook_type)
         conn.execute(
             """
             INSERT INTO episodes (
